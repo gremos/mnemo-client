@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -27,9 +28,12 @@ if not session or wiki_ab.arm(session) != "map_topic":
     sys.exit(0)
 prompt = payload.get("prompt", "")
 # Only prompts a human typed: subagent hand-backs and task notifications fired 47 of 75 pointers on 101, and 1 of
-# their 50 pages was read (2026-10-15).
-if prompt.lstrip().startswith(("Another Claude session sent a message", "<task-notification>")):
+# their 50 pages was read (2026-10-15). The hook gets a hand-back as "<agent-message ...>"; "Another Claude session
+# sent a message:" is only the transcript's rendering, so hand-backs kept firing (230 of 405 pointers, 2026-12-05).
+if prompt.lstrip().startswith(("Another Claude session sent a message", "<agent-message", "<task-notification>")):
     sys.exit(0)
+# Pasted blocks are someone else's text, not the prompt's subject (101, 14 days to 2026-12-05: 20 of 124 pointers, 1 of 41 reads).
+prompt = re.sub(r"<pasted_content[^>]*>.*?</pasted_content[^>]*>", " ", prompt, flags=re.S)
 pages = wiki_ab.load_cache(wiki_ab.root_for(payload.get("cwd", "")))
 hits = wiki_ab.topic_matches(prompt, pages)
 if not hits:
