@@ -110,8 +110,11 @@ def test_topic_hook_ignores_pasted_content(tmp_path):
     (tmp_path / "pd" / "wiki-map.json").write_text(json.dumps(_pages(TITLES)))
     pasted = 'summarise this\n<pasted_content id="ab12">\nrestart the 3cx trunk\n</pasted_content id="ab12">\n'
     assert _run("wiki-topic.py", tmp_path, {"session_id": "s", "prompt": pasted}, "map_topic") == ""
+    plain = "summarise this\n<pasted_content>\nrestart the 3cx trunk\n</pasted_content>\n"
+    assert _run("wiki-topic.py", tmp_path, {"session_id": "s", "prompt": plain}, "map_topic") == ""
     typed = 'restart the 3cx trunk after this\n<pasted_content id="ab12">\nlog\n</pasted_content id="ab12">\n'
     assert "Telephony — 3CX PBX" in _run("wiki-topic.py", tmp_path, {"session_id": "s", "prompt": typed}, "map_topic")
+
 
 def _local_wiki(root):
     (root / "wiki" / "platforms").mkdir(parents=True)
