@@ -43,11 +43,11 @@ claude_session_id: str = payload.get("session_id", "")
 # ---------------------------------------------------------------------------
 
 try:
-    from correction_detect import is_correction  # noqa: E402
+    from correction_detect import after_interrupt, is_correction  # noqa: E402
 except Exception:
     sys.exit(0)
 
-if not is_correction(user_prompt):
+if not (is_correction(user_prompt) or after_interrupt(payload.get("transcript_path", ""), user_prompt)):
     sys.exit(0)
 
 # ---------------------------------------------------------------------------
