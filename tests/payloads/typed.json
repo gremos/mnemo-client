@@ -1,0 +1,11 @@
+{
+ "cwd": "/w",
+ "hook_event_name": "UserPromptSubmit",
+ "permission_mode": "default",
+ "prompt_id": "p1",
+ "scratchpad_dir": "/tmp/s",
+ "session_id": "s",
+ "session_title": "t",
+ "transcript_path": "/tmp/t.jsonl",
+ "prompt": "no, that's wrong: restart the 3cx trunk"
+}

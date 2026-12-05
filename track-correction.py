@@ -16,7 +16,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from headless import is_headless  # noqa: E402
+from headless import is_headless, is_machine_prompt  # noqa: E402
 
 if is_headless():                               # a claude -p task prompt is not a user correction
     sys.exit(0)
@@ -32,6 +32,8 @@ except Exception:
 
 user_prompt: str = payload.get("prompt", "")
 if not user_prompt or not user_prompt.strip():
+    sys.exit(0)
+if is_machine_prompt(user_prompt):              # hand-backs, task notifications: 22 of 90 "corrections" on 101 (2026-12-05)
     sys.exit(0)
 
 claude_session_id: str = payload.get("session_id", "")

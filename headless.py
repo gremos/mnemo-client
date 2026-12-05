@@ -10,3 +10,12 @@ import re
 
 def is_headless(environ=os.environ) -> bool:
     return bool(re.match(r"(sdk-|mcp)", environ.get("CLAUDE_CODE_ENTRYPOINT") or ""))
+
+
+# Prompts no human typed: a subagent hand-back reaches the hook as "<agent-message ...>" ("Another Claude session sent
+# a message:" is only the transcript's rendering), a background task as "<task-notification>". Real forms: tests/payloads/.
+_MACHINE_PREFIXES = ("Another Claude session sent a message", "<agent-message", "<task-notification>")
+
+
+def is_machine_prompt(prompt: str) -> bool:
+    return prompt.lstrip().startswith(_MACHINE_PREFIXES)
