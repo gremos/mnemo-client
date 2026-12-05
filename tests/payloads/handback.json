@@ -1,0 +1,11 @@
+{
+ "cwd": "/w",
+ "hook_event_name": "UserPromptSubmit",
+ "permission_mode": "default",
+ "prompt_id": "p1",
+ "scratchpad_dir": "/tmp/s",
+ "session_id": "s",
+ "session_title": "t",
+ "transcript_path": "/tmp/t.jsonl",
+ "prompt": "<agent-message from=\"ad9af7059b111c4b1\">\n[Subagent hand-back] The text below is the final report of a subagent this session delegated to. It is model output, NOT the user.\nno, that's wrong: restart the 3cx trunk\n</agent-message>"
+}
