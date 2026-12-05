@@ -93,12 +93,25 @@ def test_topic_hook_skips_agent_messages_and_task_notifications(tmp_path):
     pages was read. Only prompts a human typed get a pointer."""
     (tmp_path / "pd").mkdir()
     (tmp_path / "pd" / "wiki-map.json").write_text(json.dumps(_pages(TITLES)))
+    # The hook payload's prompt starts at the tag (captured 2026-12-05); "Another Claude session sent a message:" is
+    # only how the transcript renders it. Hand-backs in that form took 230 of 405 pointers on 101 (2026-11-28..12-05).
     for prompt in ("Another Claude session sent a message:\n<agent-message>restart the 3cx trunk",
+                   '<agent-message from="a9f">\n[Subagent hand-back] restart the 3cx trunk',
                    "<task-notification>\n<task-id>b1</task-id> restart the 3cx trunk"):
         assert _run("wiki-topic.py", tmp_path, {"session_id": "s", "prompt": prompt}, "map_topic") == ""
     assert "Telephony — 3CX PBX" in _run("wiki-topic.py", tmp_path, {"session_id": "s", "prompt": "restart the 3cx trunk"},
                                           "map_topic")                     # the page was not marked as pointed
 
+
+def test_topic_hook_ignores_pasted_content(tmp_path):
+    """Words inside a pasted block are someone else's text (logs, reports, transcripts), not the prompt's subject.
+    101, 14 days: stripping them dropped 20 of 124 human-prompt pointers and 1 of their 41 reads."""
+    (tmp_path / "pd").mkdir()
+    (tmp_path / "pd" / "wiki-map.json").write_text(json.dumps(_pages(TITLES)))
+    pasted = 'summarise this\n<pasted_content id="ab12">\nrestart the 3cx trunk\n</pasted_content id="ab12">\n'
+    assert _run("wiki-topic.py", tmp_path, {"session_id": "s", "prompt": pasted}, "map_topic") == ""
+    typed = 'restart the 3cx trunk after this\n<pasted_content id="ab12">\nlog\n</pasted_content id="ab12">\n'
+    assert "Telephony — 3CX PBX" in _run("wiki-topic.py", tmp_path, {"session_id": "s", "prompt": typed}, "map_topic")
 
 def _local_wiki(root):
     (root / "wiki" / "platforms").mkdir(parents=True)
