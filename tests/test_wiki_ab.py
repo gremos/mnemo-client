@@ -93,11 +93,11 @@ def test_topic_hook_skips_agent_messages_and_task_notifications(tmp_path):
     pages was read. Only prompts a human typed get a pointer."""
     (tmp_path / "pd").mkdir()
     (tmp_path / "pd" / "wiki-map.json").write_text(json.dumps(_pages(TITLES)))
-    # The hook payload's prompt starts at the tag (captured 2026-12-05); "Another Claude session sent a message:" is
-    # only how the transcript renders it. Hand-backs in that form took 230 of 405 pointers on 101 (2026-11-28..12-05).
-    for prompt in ("Another Claude session sent a message:\n<agent-message>restart the 3cx trunk",
-                   '<agent-message from="a9f">\n[Subagent hand-back] restart the 3cx trunk',
-                   "<task-notification>\n<task-id>b1</task-id> restart the 3cx trunk"):
+    # Payloads in the form the hook receives them (tests/payloads/); the transcript's "Another Claude session sent a
+    # message:" form passed this test while hand-backs leaked (230 of 405 pointers on 101, 2026-11-28..12-05).
+    payloads = pathlib.Path(__file__).parent / "payloads"
+    for name in ("handback.json", "task_notification.json"):
+        prompt = json.loads((payloads / name).read_text())["prompt"]
         assert _run("wiki-topic.py", tmp_path, {"session_id": "s", "prompt": prompt}, "map_topic") == ""
     assert "Telephony — 3CX PBX" in _run("wiki-topic.py", tmp_path, {"session_id": "s", "prompt": "restart the 3cx trunk"},
                                           "map_topic")                     # the page was not marked as pointed
