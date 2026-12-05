@@ -110,10 +110,18 @@ def is_correction(text: str) -> bool:
 _INTERRUPT = "[Request interrupted by user"
 
 
-def after_interrupt(transcript_path: str, prompt: str, tail_bytes: int = 65536) -> bool:
+def after_interrupt(transcript_path: str, prompt: str, tail_bytes: int = 262144) -> bool:
     """Was the turn before this prompt interrupted by the user? Judge-labelled sessions (2026-12-05): the prompt after
     an interrupt was a correction 30% of the time on 101 (36/120) vs 8% otherwise; the word patterns caught 1 of 36.
-    Reads only the transcript's tail; fail-closed (False) on any error."""
+    Reads only the transcript's tail (256 KB: api-request records can follow the marker); False on any error.
+    A slash command (/compact, /model) after an interrupt is not a correction."""
+    try:
+        return not prompt.lstrip().startswith("/") and _after_interrupt(transcript_path, prompt, tail_bytes)
+    except Exception:
+        return False
+
+
+def _after_interrupt(transcript_path: str, prompt: str, tail_bytes: int) -> bool:
     try:
         with open(transcript_path, "rb") as fh:
             fh.seek(0, 2)
