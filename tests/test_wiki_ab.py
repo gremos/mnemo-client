@@ -238,3 +238,108 @@ def test_map_every_link_on_a_line_and_paths_resolve(tmp_path):
 def test_map_title_with_dash_keeps_the_real_summary(tmp_path):
     (tmp_path / "index.md").write_text("## Platforms/\n- [GPML01 — mail](/Platforms/gpml01) — the summary\n")
     assert "- gpml01 — the summary" in wiki_ab.local_map_block(tmp_path)
+
+
+# Mid-session map refresh (2.6.9): a session's map is fixed at SessionStart, while the wiki is recompiled daily
+# (team copy re-shipped 08:10) and by /mnemo:distill. The topic hook reports index.md changes once, as a delta.
+def _bump(root, text):
+    idx = root / "index.md"
+    st = idx.stat()
+    idx.write_text(text)
+    os.utime(idx, ns=(st.st_atime_ns, st.st_mtime_ns + 10**9))        # a real recompile always moves mtime
+
+
+def test_map_changes_reported_once_as_a_delta(tmp_path):
+    root = tmp_path / "xo-wiki"
+    _local_wiki(root)
+    env = {"MNEMO_WIKI_DIR": str(root)}
+    start = {"session_id": "r", "cwd": str(tmp_path), "source": "startup"}
+    assert _run("wiki-map.py", tmp_path, start, "map_topic", extra_env=env).startswith("[wiki]")
+    prompt = {"session_id": "r", "cwd": str(tmp_path), "prompt": "carry on"}
+    assert _run("wiki-topic.py", tmp_path, prompt, "map_topic", extra_env=env) == ""          # unchanged: nothing
+    (root / "wiki" / "platforms" / "crd01.md").write_text("# CRD01 SQL Host\nbody\n")
+    _bump(root, "# XO Company Wiki\n\n## platforms/\n- [[platforms/gpml01]] — mail server, now Premium SSD\n"
+                "- [[platforms/crd01]] — SQL host " + "x" * 300 + "\n")
+    out = _run("wiki-topic.py", tmp_path, prompt, "map_topic", extra_env=env)
+    assert out.startswith("[wiki] Wiki changes since this session's map")
+    assert "- gpml01 — mail server, now Premium SSD" in out and "- crd01 — SQL host " + "x" * 300 in out   # full summary
+    assert "Removed" not in out
+    assert _run("wiki-topic.py", tmp_path, prompt, "map_topic", extra_env=env) == ""          # once per change
+    assert "[wiki] Wiki map" not in out and "Wiki map (team" not in out    # Mnemo audits count only real maps
+    _bump(root, "# XO Company Wiki\n\n## platforms/\n- [[platforms/crd01]] — SQL host " + "x" * 300 + "\n")
+    out = _run("wiki-topic.py", tmp_path, prompt, "map_topic", extra_env=env)
+    assert "Removed from the map: platforms/gpml01" in out and "crd01" not in out
+
+
+def test_map_refresh_feeds_the_topic_pointer(tmp_path):
+    root = tmp_path / "xo-wiki"
+    _local_wiki(root)
+    env = {"MNEMO_WIKI_DIR": str(root)}
+    _run("wiki-map.py", tmp_path, {"session_id": "r", "cwd": str(tmp_path), "source": "startup"}, "map_topic", extra_env=env)
+    (root / "wiki" / "platforms" / "crd01.md").write_text("# CRD01 SQL Host\nbody\n")
+    _bump(root, (root / "index.md").read_text() + "- [[platforms/crd01]] — SQL host\n")
+    out = _run("wiki-topic.py", tmp_path, {"session_id": "r", "cwd": str(tmp_path), "prompt": "is crd01 full?"},
+               "map_topic", extra_env=env)
+    assert "- crd01 — SQL host" in out and "Read " + str(root / "wiki" / "platforms" / "crd01.md") in out
+
+
+def test_map_refresh_arms_and_skips(tmp_path):
+    root = tmp_path / "xo-wiki"
+    _local_wiki(root)
+    env = {"MNEMO_WIKI_DIR": str(root)}
+    for sid, arm in (("m", "map"), ("c", "control"), ("old", "map_topic")):
+        if sid != "old":                                   # "old": session started before 2.6.9, no snapshot
+            _run("wiki-map.py", tmp_path, {"session_id": sid, "cwd": str(tmp_path), "source": "startup"}, arm, extra_env=env)
+    _bump(root, (root / "index.md").read_text() + "- [[platforms/crd01]] — SQL host\n")
+    p = lambda sid, prompt="carry on": {"session_id": sid, "cwd": str(tmp_path), "prompt": prompt}
+    assert _run("wiki-topic.py", tmp_path, p("c"), "control", extra_env=env) == ""
+    assert _run("wiki-topic.py", tmp_path, p("old"), "map_topic", extra_env=env) == ""
+    assert _run("wiki-topic.py", tmp_path, p("m", "<task-notification>done</task-notification>"), "map", extra_env=env) == ""
+    assert "- crd01 — SQL host" in _run("wiki-topic.py", tmp_path, p("m"), "map", extra_env=env)   # map arm too
+
+
+def test_map_delta_fits_one_hook(tmp_path):
+    root = tmp_path / "w"
+    _big_index(root, pages=30)
+    wiki_ab.save_snapshot("s", root)
+    _big_index(root, pages=300, summary=400)
+    os.utime(root / "index.md", ns=(0, (root / "index.md").stat().st_mtime_ns + 10**9))
+    out = wiki_ab.map_changes("s")
+    assert len(out) <= wiki_ab.MAP_CHARS and "more changed pages in" in out
+
+
+def test_map_delta_with_mass_removal_fits_one_hook(tmp_path):
+    root = tmp_path / "w"
+    _big_index(root, pages=300)
+    wiki_ab.save_snapshot("s", root)
+    _big_index(root, pages=3)                              # a re-shelve: hundreds of old ids gone
+    os.utime(root / "index.md", ns=(0, (root / "index.md").stat().st_mtime_ns + 10**9))
+    out = wiki_ab.map_changes("s")
+    assert len(out) <= wiki_ab.MAP_CHARS and "removed in all)" in out
+
+
+def test_removal_only_change_refreshes_the_topic_cache(tmp_path):
+    root = tmp_path / "xo-wiki"
+    _local_wiki(root)
+    env = {"MNEMO_WIKI_DIR": str(root)}
+    _run("wiki-map.py", tmp_path, {"session_id": "r", "cwd": str(tmp_path), "source": "startup"}, "map_topic", extra_env=env)
+    (root / "wiki" / "platforms" / "gpml01.md").unlink()
+    _bump(root, "# XO Company Wiki\n\n## platforms/\n")
+    out = _run("wiki-topic.py", tmp_path, {"session_id": "r", "cwd": str(tmp_path), "prompt": "is gpml01 healthy?"},
+               "map_topic", extra_env=env)
+    assert "Removed from the map: platforms/gpml01" in out and "Read " not in out     # no pointer to a deleted page
+
+
+def test_corrupt_snapshot_stays_silent(tmp_path):
+    root = tmp_path / "xo-wiki"
+    _local_wiki(root)
+    env = {"MNEMO_WIKI_DIR": str(root)}
+    snap = tmp_path / "pd" / "wiki-map-state" / "r.json"
+    snap.parent.mkdir(parents=True)
+    for bad in ('{"root": "%s", "sig": [0, 0], "rows": [["a"]]}' % root, '{"root": 1}', "[]", "{tru"):
+        snap.write_text(bad)
+        r = subprocess.run([sys.executable, str(ROOT / "wiki-topic.py")], capture_output=True, text=True, timeout=30,
+                           input=json.dumps({"session_id": "r", "cwd": str(tmp_path), "prompt": "carry on"}),
+                           env={"HOME": str(tmp_path), "PATH": "/usr/bin:/bin", "MNEMO_WIKI_ARM": "map_topic",
+                                "CLAUDE_PLUGIN_DATA": str(tmp_path / "pd"), **env})
+        assert (r.returncode, r.stdout, r.stderr) == (0, "", ""), bad
