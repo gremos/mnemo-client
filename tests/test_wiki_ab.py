@@ -306,3 +306,40 @@ def test_map_delta_fits_one_hook(tmp_path):
     os.utime(root / "index.md", ns=(0, (root / "index.md").stat().st_mtime_ns + 10**9))
     out = wiki_ab.map_changes("s")
     assert len(out) <= wiki_ab.MAP_CHARS and "more changed pages in" in out
+
+
+def test_map_delta_with_mass_removal_fits_one_hook(tmp_path):
+    root = tmp_path / "w"
+    _big_index(root, pages=300)
+    wiki_ab.save_snapshot("s", root)
+    _big_index(root, pages=3)                              # a re-shelve: hundreds of old ids gone
+    os.utime(root / "index.md", ns=(0, (root / "index.md").stat().st_mtime_ns + 10**9))
+    out = wiki_ab.map_changes("s")
+    assert len(out) <= wiki_ab.MAP_CHARS and "removed in all)" in out
+
+
+def test_removal_only_change_refreshes_the_topic_cache(tmp_path):
+    root = tmp_path / "xo-wiki"
+    _local_wiki(root)
+    env = {"MNEMO_WIKI_DIR": str(root)}
+    _run("wiki-map.py", tmp_path, {"session_id": "r", "cwd": str(tmp_path), "source": "startup"}, "map_topic", extra_env=env)
+    (root / "wiki" / "platforms" / "gpml01.md").unlink()
+    _bump(root, "# XO Company Wiki\n\n## platforms/\n")
+    out = _run("wiki-topic.py", tmp_path, {"session_id": "r", "cwd": str(tmp_path), "prompt": "is gpml01 healthy?"},
+               "map_topic", extra_env=env)
+    assert "Removed from the map: platforms/gpml01" in out and "Read " not in out     # no pointer to a deleted page
+
+
+def test_corrupt_snapshot_stays_silent(tmp_path):
+    root = tmp_path / "xo-wiki"
+    _local_wiki(root)
+    env = {"MNEMO_WIKI_DIR": str(root)}
+    snap = tmp_path / "pd" / "wiki-map-state" / "r.json"
+    snap.parent.mkdir(parents=True)
+    for bad in ('{"root": "%s", "sig": [0, 0], "rows": [["a"]]}' % root, '{"root": 1}', "[]", "{tru"):
+        snap.write_text(bad)
+        r = subprocess.run([sys.executable, str(ROOT / "wiki-topic.py")], capture_output=True, text=True, timeout=30,
+                           input=json.dumps({"session_id": "r", "cwd": str(tmp_path), "prompt": "carry on"}),
+                           env={"HOME": str(tmp_path), "PATH": "/usr/bin:/bin", "MNEMO_WIKI_ARM": "map_topic",
+                                "CLAUDE_PLUGIN_DATA": str(tmp_path / "pd"), **env})
+        assert (r.returncode, r.stdout, r.stderr) == (0, "", ""), bad

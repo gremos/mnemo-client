@@ -2,7 +2,8 @@
 """wiki-topic.py — UserPromptSubmit: report wiki map changes since the session's map, and point at the wiki page
 (team, or Personal in Personal projects) when a prompt names its subject.
 
-Map changes: both map arms (wiki_ab.map_changes, once per index change). Pointers: arm map_topic only (wiki_ab.arm). Uses the wiki map cached by the session brief (load-context.py), so it
+Map changes: both map arms (wiki_ab.map_changes, once per index change).
+Pointers: arm map_topic only (wiki_ab.arm). Uses the wiki map cached by the session brief (load-context.py), so it
 makes no server call; each page is pointed at once per session, at most 2 per prompt. Fails silent.
 """
 from __future__ import annotations

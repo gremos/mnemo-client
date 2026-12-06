@@ -234,12 +234,15 @@ def save_snapshot(session: str, root: Path) -> None:
     state = _index_state(root)
     if not session or not state:
         return
-    try:
-        SNAPSHOTS.mkdir(parents=True, exist_ok=True)
-        cutoff = time.time() - SNAPSHOT_KEEP
-        for old in SNAPSHOTS.glob("*.json"):
+    cutoff = time.time() - SNAPSHOT_KEEP
+    for old in SNAPSHOTS.glob("*.json"):
+        try:                                     # two SessionStarts may prune the same file
             if old.stat().st_mtime < cutoff:
                 old.unlink(missing_ok=True)
+        except OSError:
+            pass
+    try:
+        SNAPSHOTS.mkdir(parents=True, exist_ok=True)
         _snapshot_file(session).write_text(json.dumps({"root": str(root), "sig": state[0], "rows": state[1]}))
     except OSError:
         pass
@@ -256,26 +259,29 @@ def map_changes(session: str) -> str:
         snap = json.loads(_snapshot_file(session).read_text())
         root = Path(snap["root"])
         st = (root / "index.md").stat()
-    except (OSError, ValueError, KeyError, TypeError):
+        old = {_page_id(h, r): s for h, r, s in snap.get("rows", [])}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):   # missing or corrupt snapshot: stay silent
         return ""
     if [st.st_mtime_ns, st.st_size] == snap.get("sig"):
         return ""
     state = _index_state(root)
     if not state:
         return ""
-    old = {_page_id(h, r): s for h, r, s in snap.get("rows", [])}
     new_ids = {_page_id(h, r) for h, r, _ in state[1]}
     changed = [(h, r, s) for h, r, s in state[1] if old.get(_page_id(h, r)) != s]
     removed = [pid for pid in old if pid not in new_ids]
     save_snapshot(session, root)
-    if changed:
+    if changed or removed:
         save_cache(local_pages(root), root)
     if not changed and not removed:
         return ""
     head = (f"[wiki] Wiki changes since this session's map — {label(root)}, {root}/index.md was recompiled (page p is "
             f"{root}/wiki/p.md, or {root}/wiki/D/p.md under a folder heading `## D/`); new or changed pages, full "
             f"summaries:\n")
-    tail = f"\n  Removed from the map: {', '.join(removed)}" if removed else ""
+    gone = ", ".join(removed)                   # a re-shelve removes hundreds of ids: keep the line under a third
+    if len(gone) > MAP_CHARS // 3:
+        gone = gone[:MAP_CHARS // 3].rsplit(", ", 1)[0] + f" … ({len(removed)} removed in all)"
+    tail = f"\n  Removed from the map: {gone}" if removed else ""
     lines, heading = [], None
     for h, r, s in changed:
         if h != heading:
