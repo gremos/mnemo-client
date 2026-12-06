@@ -37,7 +37,7 @@ server and key through `mnemo_config.py` (`wrap-session.sh` still resolves them 
 
 - **SessionStart hook** — loads top memories + lesson directives as context (interactive sessions only: `claude -p` runs get nothing, see `headless.py`)
 - **PreToolUse hook** — evaluates Bash commands against active lessons
-- **UserPromptSubmit hook** — `memory-refresh.py`: memories saved after the brief, at most every 30 min (`memory_refresh.py`); `wiki-topic.py`: wiki page pointers; `track-correction.py`: detects user corrections in English and Greek, incl. English typed on the Greek layout (interactive sessions only; `correction_detect.py`, scored by `scripts/eval_corrections.py`)
+- **UserPromptSubmit hook** — `memory-refresh.py`: memories saved after the brief, at most every 30 min (`memory_refresh.py`); `wiki-topic.py`: wiki map changes since the session's map (index.md delta, once per change) and wiki page pointers; `track-correction.py`: detects user corrections in English and Greek, incl. English typed on the Greek layout (interactive sessions only; `correction_detect.py`, scored by `scripts/eval_corrections.py`)
 - **SessionEnd hook** — wraps the session once at exit (skipped when worklog is installed; worklog sends the wrap): extracts corrections/decisions via LLM, calls `wrap_session`, auto-drafts wiki entries for notable sessions
 - **`/mnemo:memload`** — manual context reload after `/compact`
 - **`/mnemo:memsave`** — manual session close: drafts lessons and wraps through `mnemo-cli.py` (`/cli/draft_lesson`, `/cli/wrap_session`), which holds the key

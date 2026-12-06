@@ -3,7 +3,8 @@
 (team wiki copy; the Personal wiki for sessions inside ~/Documents/code/Personal — never both).
 
 Reads the local read-only copy of the wiki (wiki_ab.LOCAL_ROOT, shipped from the laptop's git checkout), so it needs
-no Mnemo server, key or network. Arm control gets nothing (wiki_ab.arm). Caches the page list for wiki-topic.py.
+no Mnemo server, key or network. Arm control gets nothing (wiki_ab.arm). Caches the page list for wiki-topic.py and
+snapshots the index the map was built from (wiki_ab.map_changes reports later changes mid-session).
 """
 from __future__ import annotations
 
@@ -30,4 +31,5 @@ block = wiki_ab.local_map_block(root)
 if not pages or not block:
     sys.exit(0)
 wiki_ab.save_cache(pages, root)
+wiki_ab.save_snapshot(payload.get("session_id", ""), root)
 print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "[wiki] " + block.strip()}}))
