@@ -32,8 +32,8 @@ Logs: `~/.local/share/compile-wiki-auto/`
 
 ## What it does
 
-Hooks are registered in `.claude-plugin/plugin.json` (there is no `hooks/hooks.json`); every script finds the server
-and key through `mnemo_config.py`.
+Hooks are registered in `.claude-plugin/plugin.json` (there is no `hooks/hooks.json`); every Python script finds the
+server and key through `mnemo_config.py` (`wrap-session.sh` still resolves them in bash).
 
 - **SessionStart hook** — loads top memories + lesson directives as context (interactive sessions only: `claude -p` runs get nothing, see `headless.py`)
 - **PreToolUse hook** — evaluates Bash commands against active lessons

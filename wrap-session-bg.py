@@ -55,7 +55,7 @@ log = logging.getLogger("mnemo-mend")
 # Resolve config
 # ---------------------------------------------------------------------------
 
-import mnemo_config  # noqa: E402  (the script dir is sys.path[0])
+import mnemo_config  # noqa: E402
 from mnemo_config import cfg as _cfg  # noqa: E402
 
 AZURE_ENDPOINT   = _cfg("AZURE_OPENAI_ENDPOINT")

@@ -25,7 +25,8 @@ import urllib.error
 import urllib.request
 
 
-import mnemo_config  # noqa: E402  (the script dir is sys.path[0])
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import mnemo_config  # noqa: E402
 from mnemo_config import cfg as _cfg  # noqa: E402
 
 MNEMO_KEY = mnemo_config.api_key()
