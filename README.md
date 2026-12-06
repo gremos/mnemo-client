@@ -41,3 +41,9 @@ server and key through `mnemo_config.py` (`wrap-session.sh` still resolves them 
 - **SessionEnd hook** — wraps the session once at exit (skipped when worklog is installed; worklog sends the wrap): extracts corrections/decisions via LLM, calls `wrap_session`, auto-drafts wiki entries for notable sessions
 - **`/mnemo:memload`** — manual context reload after `/compact`
 - **`/mnemo:memsave`** — manual session close: drafts lessons and wraps through `mnemo-cli.py` (`/cli/draft_lesson`, `/cli/wrap_session`), which holds the key
+
+## Release
+
+After the release PR (version bumped in `.claude-plugin/plugin.json`) merged, on master: `bash scripts/release.sh`
+(test gate, tag, marketplace pin pushed to master, then it prints the per-profile update and verify commands).
+Rollout and the parity check: Mnemo `.claude/docs/OPERATIONS.md` › Propagate and Verify.

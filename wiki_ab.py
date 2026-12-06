@@ -204,9 +204,12 @@ def save_cache(pages: list[dict], root: Path | None = None) -> None:
 
 def load_cache(root: Path | None = None) -> list[dict]:
     try:
-        return json.loads(cache_path(root).read_text())
+        data = json.loads(cache_path(root).read_text())
     except (OSError, json.JSONDecodeError):
         return []
+    if not isinstance(data, list):                  # corrupt cache: no pointers rather than a traceback
+        return []
+    return [p for p in data if isinstance(p, dict) and all(isinstance(p.get(k), str) for k in ("id", "title", "path"))]
 
 
 # Mid-session refresh: the map is fixed at SessionStart, but the wiki is recompiled daily (team copy re-shipped at

@@ -135,8 +135,9 @@ def read_part(session_id: str, n: int, wait: float = 7.0, started: float | None 
             d = json.loads(f.read_text())
             if float(d.get("written", 0)) >= t0 - slack:
                 parts = d.get("parts") or []
-                return parts[n - 1] if 0 < n <= len(parts) else None
-        except (OSError, ValueError):
+                part = parts[n - 1] if 0 < n <= len(parts) else None
+                return part if isinstance(part, str) else None
+        except (OSError, ValueError, AttributeError, TypeError):   # wrong shape = no part: fail silent
             pass
         if time.time() >= deadline:
             return None

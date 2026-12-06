@@ -72,12 +72,14 @@ try:
         _pc_config = json.load(_cf)
 except Exception:
     pass
+if not isinstance(_pc_config, dict):            # corrupt config.json: a new pc_id below, never a traceback
+    _pc_config = {}
 
 _pc_id: str = _pc_config.get("pc_id", "")
 if not _pc_id:
     # Try legacy location
     try:
-        _pc_id = json.load(open(os.path.expanduser("~/.mnemo/config.json"))).get("pc_id", "")
+        _pc_id = str(json.load(open(os.path.expanduser("~/.mnemo/config.json"))).get("pc_id", "") or "")
     except Exception:
         pass
 if not _pc_id:

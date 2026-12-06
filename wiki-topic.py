@@ -14,6 +14,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import brief_ab  # noqa: E402
 import wiki_ab  # noqa: E402
 from headless import is_headless, is_machine_prompt  # noqa: E402
 
@@ -40,7 +41,8 @@ changes = wiki_ab.map_changes(session)          # before the match: it refreshes
 
 def emit(text: str) -> None:
     if text:
-        print(json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": text}}))
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit",
+                                                 "additionalContext": brief_ab.cap_text(text)}}))
     sys.exit(0)
 
 
@@ -52,8 +54,8 @@ if not hits:
     emit(changes)
 state = wiki_ab.CACHE.parent / "wiki-topic" / f"{session}.json"
 try:
-    done = set(json.loads(state.read_text()))
-except (OSError, json.JSONDecodeError):
+    done = {i for i in json.loads(state.read_text()) if isinstance(i, str)}
+except (OSError, ValueError, TypeError):           # missing or corrupt: point again rather than crash
     done = set()
 new = [p for p in hits if p["id"] not in done]
 if not new:
@@ -63,4 +65,4 @@ try:
     state.write_text(json.dumps(sorted(done | {p["id"] for p in new})))
 except OSError:
     pass
-emit("\n".join(t for t in (changes, wiki_ab.pointer_text(new)) if t))
+emit("\n".join(t for t in (wiki_ab.pointer_text(new), changes) if t))   # pointer first: a cut only trims the delta

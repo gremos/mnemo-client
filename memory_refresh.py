@@ -64,8 +64,11 @@ def mark_brief(session_id: str, ids: list[str], since: float) -> None:
 def load(session_id: str) -> dict | None:
     try:
         st = json.loads(_file(session_id).read_text())
-        return st if isinstance(st, dict) and "since" in st else None
-    except (OSError, ValueError):
+        if not isinstance(st, dict) or not isinstance(st.get("known", []), list):
+            return None
+        float(st["since"]), float(st.get("checked", 0))     # wrong types = no state, never a traceback in due()
+        return st
+    except (OSError, ValueError, KeyError, TypeError):
         return None
 
 

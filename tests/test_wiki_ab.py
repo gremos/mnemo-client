@@ -343,3 +343,19 @@ def test_corrupt_snapshot_stays_silent(tmp_path):
                            env={"HOME": str(tmp_path), "PATH": "/usr/bin:/bin", "MNEMO_WIKI_ARM": "map_topic",
                                 "CLAUDE_PLUGIN_DATA": str(tmp_path / "pd"), **env})
         assert (r.returncode, r.stdout, r.stderr) == (0, "", ""), bad
+
+
+def test_delta_plus_pointer_stays_under_the_hook_cap(tmp_path):
+    root = tmp_path / "xo-wiki"
+    _big_index(root, pages=30)
+    (root / "wiki" / "platforms").mkdir(parents=True)
+    (root / "wiki" / "platforms" / "sys01.md").write_text("# SYS01 — example.gr Mail Server " + "x" * 300 + "\n")
+    env = {"MNEMO_WIKI_DIR": str(root)}
+    _run("wiki-map.py", tmp_path, {"session_id": "r", "cwd": str(tmp_path), "source": "startup"}, "map_topic", extra_env=env)
+    _big_index(root, pages=300, summary=400)
+    _bump(root, (root / "index.md").read_text() + "## platforms/\n- [[platforms/sys01]] — mail server\n")
+    out = _run("wiki-topic.py", tmp_path, {"session_id": "r", "cwd": str(tmp_path), "prompt": "is sys01 healthy?"},
+               "map_topic", extra_env=env)
+    import brief_ab
+    assert out.startswith("[wiki] Relevant") and "sys01.md" in out and "Wiki changes since" in out
+    assert len(out) <= brief_ab.HOOK_CAP

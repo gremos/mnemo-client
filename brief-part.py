@@ -24,7 +24,7 @@ def main() -> None:
         return
     text = brief_ab.read_part(payload.get("session_id", ""), n)
     if text:
-        print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": text}}))
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": brief_ab.cap_text(text)}}))
 
 
 if __name__ == "__main__":
