@@ -32,7 +32,7 @@ session_id = payload.get("session_id", "")
 cwd = payload.get("cwd", "")
 source = payload.get("source", "startup")
 
-# Re-prime on start, resume, /clear (clear empties the context: engineer3' 2026-10-02 session started from /clear
+# Re-prime on start, resume, /clear (clear empties the context: an engineer's 2026-10-02 session started from /clear
 # and had no brief) and compact: compaction summaries kept 1 of 158 brief memory lines (11 sessions, 2026-11-23),
 # so a long session lost its memories at the first compaction. Compact skips the start-commit sidecar.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

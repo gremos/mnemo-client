@@ -2,7 +2,8 @@
 Description=mnemo fleet agent — plugin version + functional probe report
 
 # MNEMO_FLEET_PROFILE must be set in ~/.mnemo.env (sourced by the agent script)
-# to match this profile's "id" in fleet.json -- e.g. MNEMO_FLEET_PROFILE=gremos@vm1.
+# to this profile's id (<user>@<vm>, e.g. MNEMO_FLEET_PROFILE=gremos@vm1).
+# The fleet roster lives in Mnemo's private OPERATIONS.md, never in this public repo.
 # Falls back to "<hostname>-<user>" if unset.
 [Service]
 Type=oneshot

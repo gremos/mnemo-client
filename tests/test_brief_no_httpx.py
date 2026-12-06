@@ -57,7 +57,7 @@ def test_brief_hook_fires_on_resume():
 
 
 def test_brief_in_session_worktree_names_the_repo(tmp_path):
-    """engineer2 2026-10-02: a session in <repo>/.claude/worktrees/s-... got 's-...' as its project."""
+    """An engineer, 2026-10-02: a session in <repo>/.claude/worktrees/s-... got 's-...' as its project."""
     srv = HTTPServer(("127.0.0.1", 0), _MCP)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     wt = tmp_path / "infra-azure-gyp" / ".claude" / "worktrees" / "s-20261002-054510"
