@@ -12,6 +12,7 @@ import hashlib
 import json
 import os
 import re
+import time
 from pathlib import Path
 
 ARMS = ("control", "map", "map_topic")
@@ -206,6 +207,95 @@ def load_cache(root: Path | None = None) -> list[dict]:
         return json.loads(cache_path(root).read_text())
     except (OSError, json.JSONDecodeError):
         return []
+
+
+# Mid-session refresh: the map is fixed at SessionStart, but the wiki is recompiled daily (team copy re-shipped at
+# 08:10) and by /mnemo:distill. wiki-map.py snapshots the index this session's map was built from; the prompt hook
+# (wiki-topic.py) reports what changed since, once, as a delta with full summaries (the team index is ~44 KB).
+SNAPSHOTS = CACHE.parent / "wiki-map-state"
+SNAPSHOT_KEEP = 30 * 86400
+
+
+def _snapshot_file(session: str) -> Path:
+    return SNAPSHOTS / f"{session}.json"
+
+
+def _index_state(root: Path) -> tuple[list[int], list[list[str]]] | None:
+    try:
+        st = (root / "index.md").stat()
+        idx = (root / "index.md").read_text(errors="replace")
+    except OSError:
+        return None
+    return [st.st_mtime_ns, st.st_size], [list(r) for r in _index_rows(idx) if r[1]]
+
+
+def save_snapshot(session: str, root: Path) -> None:
+    """Record the index this session's map shows (wiki-map.py); prunes snapshots of sessions over 30 days old."""
+    state = _index_state(root)
+    if not session or not state:
+        return
+    cutoff = time.time() - SNAPSHOT_KEEP
+    for old in SNAPSHOTS.glob("*.json"):
+        try:                                     # two SessionStarts may prune the same file
+            if old.stat().st_mtime < cutoff:
+                old.unlink(missing_ok=True)
+        except OSError:
+            pass
+    try:
+        SNAPSHOTS.mkdir(parents=True, exist_ok=True)
+        _snapshot_file(session).write_text(json.dumps({"root": str(root), "sig": state[0], "rows": state[1]}))
+    except OSError:
+        pass
+
+
+def _page_id(heading: str, rel: str) -> str:
+    return heading + rel if heading.endswith("/") else rel
+
+
+def map_changes(session: str) -> str:
+    """Pages added, changed or removed in index.md since this session's map; "" when unchanged or no snapshot (the
+    session started before 2.6.9). Moves the snapshot forward and refreshes the topic hook's page cache."""
+    try:
+        snap = json.loads(_snapshot_file(session).read_text())
+        root = Path(snap["root"])
+        st = (root / "index.md").stat()
+        old = {_page_id(h, r): s for h, r, s in snap.get("rows", [])}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):   # missing or corrupt snapshot: stay silent
+        return ""
+    if [st.st_mtime_ns, st.st_size] == snap.get("sig"):
+        return ""
+    state = _index_state(root)
+    if not state:
+        return ""
+    new_ids = {_page_id(h, r) for h, r, _ in state[1]}
+    changed = [(h, r, s) for h, r, s in state[1] if old.get(_page_id(h, r)) != s]
+    removed = [pid for pid in old if pid not in new_ids]
+    save_snapshot(session, root)
+    if changed or removed:
+        save_cache(local_pages(root), root)
+    if not changed and not removed:
+        return ""
+    head = (f"[wiki] Wiki changes since this session's map — {label(root)}, {root}/index.md was recompiled (page p is "
+            f"{root}/wiki/p.md, or {root}/wiki/D/p.md under a folder heading `## D/`); new or changed pages, full "
+            f"summaries:\n")
+    gone = ", ".join(removed)                   # a re-shelve removes hundreds of ids: keep the line under a third
+    if len(gone) > MAP_CHARS // 3:
+        gone = gone[:MAP_CHARS // 3].rsplit(", ", 1)[0] + f" … ({len(removed)} removed in all)"
+    tail = f"\n  Removed from the map: {gone}" if removed else ""
+    lines, heading = [], None
+    for h, r, s in changed:
+        if h != heading:
+            lines.append(f"    ## {h}")
+            heading = h
+        lines.append(f"    - {r} — {s}" if s else f"    - {r}")
+    cut = 0
+    more = lambda: f"\n    … +{cut} more changed pages in {root}/index.md" if cut else ""
+    while lines and len(head) + len("\n".join(lines)) + len(more()) + len(tail) > MAP_CHARS:
+        if not lines.pop().lstrip().startswith("##"):
+            cut += 1
+    if lines and lines[-1].lstrip().startswith("##"):
+        lines.pop()
+    return head + "\n".join(lines) + more() + tail
 
 
 def _tokens(text: str) -> list[str]:
