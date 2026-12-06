@@ -15,8 +15,8 @@
       "source": {
         "source": "url",
         "url": "https://github.com/gremos/mnemo-client.git",
-        "ref": "mnemo--v2.6.6",
-        "sha": "bb548842e952e8ddb71db6379685f6aa23ffda43"
+        "ref": "mnemo--v2.6.7",
+        "sha": "118814490f4e83351ea45715b3f8c1e2d5385882"
       }
     }
   ]
