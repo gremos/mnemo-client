@@ -403,6 +403,18 @@ class _Client:
 
 _brief_started = time.time()             # memory_refresh.py: memories created after this are new
 memories: list = []
+
+
+def _mark_brief() -> None:
+    """memory-refresh.py injects, later in the session, the memories this brief did not have."""
+    if _brief_arm != "full":
+        return
+    try:
+        memory_refresh.mark_brief(session_id, [m.get("id") for m in memories if isinstance(m, dict)], _brief_started)
+    except OSError:
+        pass
+
+
 pending_memories: list = []
 active_lessons: list = []
 
@@ -547,13 +559,10 @@ try:
 
 
 except Exception:
+    _mark_brief()                                # no brief: the session still gets what is saved from now on
     sys.exit(0)
 
-if _brief_arm == "full":                         # memory-refresh.py injects what this brief did not have
-    try:
-        memory_refresh.mark_brief(session_id, [m.get("id") for m in memories if isinstance(m, dict)], _brief_started)
-    except OSError:
-        pass
+_mark_brief()
 
 # ---------------------------------------------------------------------------
 # Format context string

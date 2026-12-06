@@ -35,6 +35,7 @@ def _file(session_id: str) -> Path:
 def save(session_id: str, state: dict) -> None:
     d = _dir()
     d.mkdir(mode=0o700, parents=True, exist_ok=True)
+    os.chmod(d, 0o700)
     f = _file(session_id)
     tmp = f.with_suffix(".tmp")
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
@@ -43,15 +44,20 @@ def save(session_id: str, state: dict) -> None:
     os.replace(tmp, f)
 
 
-def mark_brief(session_id: str, ids: list[str], since: float) -> None:
-    """A new brief (startup, resume, clear, compact) starts the session's state over; old sessions' files go."""
-    now = time.time()
-    for old in _dir().glob("*.json") if _dir().is_dir() else []:
+def _prune() -> None:
+    """Ended sessions' files, and broken writes."""
+    now, d = time.time(), _dir()
+    for old in (list(d.glob("*.json")) + list(d.glob("*.tmp"))) if d.is_dir() else []:
         try:
             if now - old.stat().st_mtime > KEEP_SECONDS:
                 old.unlink()
         except OSError:
             pass
+
+
+def mark_brief(session_id: str, ids: list[str], since: float) -> None:
+    """A new brief (startup, resume, clear, compact) starts the session's state over."""
+    _prune()
     save(session_id, {"since": since, "checked": since, "known": sorted({i for i in ids if i})})
 
 
@@ -79,10 +85,20 @@ def _norm(s: str) -> str:
 
 
 def self_saved(transcript_path: str) -> list[str]:
-    """Contents of this session's own save_memory calls: those memories are in context already."""
-    out = []
+    """Contents of this session's own save_memory calls, its subagents' included (<session>/subagents/*.jsonl):
+    those memories are in context already."""
+    if not transcript_path:
+        return []
+    t = Path(transcript_path)
+    out: list[str] = []
+    for f in [t, *sorted(t.with_suffix("").joinpath("subagents").glob("*.jsonl"))]:
+        _saved_in(f, out)
+    return out
+
+
+def _saved_in(path: Path, out: list[str]) -> None:
     try:
-        with open(transcript_path, encoding="utf-8", errors="replace") as fh:
+        with open(path, encoding="utf-8", errors="replace") as fh:
             for line in fh:
                 if "save_memory" not in line:
                     continue
@@ -98,7 +114,6 @@ def self_saved(transcript_path: str) -> list[str]:
                             out.append(text)
     except OSError:
         pass
-    return out
 
 
 def new_memories(mems: list, state: dict, saved: list[str]) -> list[dict]:
@@ -118,9 +133,19 @@ def new_memories(mems: list, state: dict, saved: list[str]) -> list[dict]:
     return out
 
 
-def text(mems: list[dict]) -> str:
-    lines, omitted = brief_ab.full_lines(mems, budget=brief_ab.HOOK_CAP - 400)
+def injection_text(mems: list[dict]) -> tuple[str, list[dict]]:
+    """(hook text, the memories it shows): what does not fit one hook comes in the next check."""
+    lines, shown, used = [], [], 0
+    for m in mems:
+        line = brief_ab.full_lines([m])[0]
+        if not line:
+            continue
+        if used + len(line[0]) > brief_ab.HOOK_CAP - 400:
+            break
+        lines.append(line[0])
+        shown.append(m)
+        used += len(line[0])
     out = [HEADER, *lines]
-    if omitted:
-        out.append(f"    (+{omitted} more: call get_memories)")
-    return brief_ab.cap_text("\n".join(out))
+    if len(shown) < len(mems):
+        out.append(f"    (+{len(mems) - len(shown)} more in the next check, or call get_memories now)")
+    return brief_ab.cap_text("\n".join(out)), shown

@@ -28,6 +28,7 @@ if not session or brief_ab.arm(session) != "full" or is_machine_prompt(payload.g
     sys.exit(0)
 state = mr.load(session)
 now = time.time()
+deadline = now + 3.5                            # the hook's own timeout is 5 s, Python start-up included
 if not state or not mr.due(state, now):         # no state = this session's brief predates the hook
     sys.exit(0)
 state["checked"] = now                          # before the call: a down server is not retried on every prompt
@@ -69,7 +70,7 @@ headers = {"Content-Type": "application/json", "Accept": "application/json, text
 
 def _post(body: dict) -> tuple[dict, str]:
     req = urllib.request.Request(base + "/mcp/", data=json.dumps(body).encode(), headers=headers, method="POST")
-    with urllib.request.urlopen(req, timeout=2) as r:
+    with urllib.request.urlopen(req, timeout=max(0.2, deadline - time.time())) as r:
         raw = r.read().decode("utf-8", "replace")
         sid = r.headers.get("mcp-session-id", "")
     for line in raw.splitlines():               # SSE or plain JSON
@@ -98,16 +99,21 @@ try:
     args = {"scope": "both", "min_importance": 1, "project": "*"}   # the brief's cross-project list
     try:
         mems = _get_memories({**args, **brief_ab.PAGE})
-    except ValueError:
+    except Exception:                           # an older server rejects preview_chars (as in load-context.py)
         mems = _get_memories({**args, "limit": brief_ab.OLD_CAP})
-    new = mr.new_memories(mems, state, mr.self_saved(payload.get("transcript_path", "")))
+    new = mr.new_memories(mems, state, [])
+    if new:                                     # read the transcript only when there is something to filter
+        new = mr.new_memories(new, state, mr.self_saved(payload.get("transcript_path", "")))
 except Exception:
     sys.exit(0)
 if not new:
     sys.exit(0)
-state["known"] = sorted(set(state.get("known", [])) | {m["id"] for m in new if m.get("id")})
+text, shown = mr.injection_text(new)
+if not shown:
+    sys.exit(0)
+state["known"] = sorted(set(state.get("known", [])) | {m["id"] for m in shown if m.get("id")})
 try:
     mr.save(session, state)
 except OSError:
     sys.exit(0)
-print(json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": mr.text(new)}}))
+print(json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": text}}))

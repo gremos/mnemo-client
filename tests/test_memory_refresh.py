@@ -91,11 +91,22 @@ def test_state_round_trip_is_private(tmp_path, monkeypatch):
     assert mr.load("other") is None
 
 
-def test_text_fits_one_hook_and_says_what_was_cut():
+def test_text_fits_one_hook_and_leaves_the_rest_for_the_next_check():
     mems = [_mem(i, preview="z" * 390) for i in range(100)]
-    out = mr.text(mems)
+    out, shown = mr.injection_text(mems)
     assert out.startswith(mr.HEADER) and len(out) <= 9800
-    assert "more: call get_memories" in out
+    assert 0 < len(shown) < 100 and out.count("\n    •") == len(shown)
+    assert f"+{100 - len(shown)} more" in out
+
+
+def test_self_saved_includes_the_session_subagents(tmp_path):
+    t = tmp_path / "sess.jsonl"
+    t.write_text("")
+    sub = tmp_path / "sess" / "subagents" / "agent-1.jsonl"
+    sub.parent.mkdir(parents=True)
+    sub.write_text(json.dumps({"type": "assistant", "message": {"content": [{"type": "tool_use",
+                   "name": "mcp__mnemo__save_memory", "input": {"content": "saved by a subagent"}}]}}) + "\n")
+    assert mr.self_saved(str(t)) == ["saved by a subagent"]
 
 
 # ---- the hook, end to end ----------------------------------------------------------------------------------------
@@ -158,6 +169,18 @@ def test_hook_injects_new_memories_once(tmp_path, monkeypatch, srv):
     assert _hook(tmp_path) == ""                    # already shown: not again
 
 
+def test_a_burst_over_the_cap_comes_in_later_checks(tmp_path, monkeypatch, srv):
+    _MCP.MEMS = [_mem(i, preview=f"burst-{i} " + "z" * 380) for i in range(40)]
+    _seed(tmp_path, monkeypatch, known=())
+    first = _hook(tmp_path)
+    shown = first.count("\n    •")
+    assert 0 < shown < 40 and len(mr.load("s1")["known"]) == shown
+    st = mr.load("s1")
+    st["checked"] = 0
+    mr.save("s1", st)
+    assert _hook(tmp_path).count("\n    •") == min(40 - shown, shown)
+
+
 def test_hook_waits_for_the_interval(tmp_path, monkeypatch, srv):
     _seed(tmp_path, monkeypatch, checked_ago=60)
     assert _hook(tmp_path) == "" and _MCP.calls == []
@@ -192,3 +215,14 @@ def test_load_context_records_the_brief(tmp_path, monkeypatch, srv):
     assert st and set(st["known"]) == {_mem(1)["id"], _mem(2)["id"]} and t0 - 5 <= st["since"] <= time.time()
     _run("load-context.py", tmp_path, {**payload, "session_id": "s10"}, "cli", {"MNEMO_BRIEF_ARM": "brief"})
     assert mr.load("s10") is None
+
+
+def test_a_failed_brief_still_starts_the_refresh(tmp_path, monkeypatch, srv):
+    """No brief (server down at start): the session refreshes with what is saved from then on."""
+    monkeypatch.setenv("CLAUDE_PLUGIN_DATA", str(tmp_path / "pd"))
+    (tmp_path / ".mnemo.env").write_text("MNEMO_BASE_URL=http://127.0.0.1:9\nMNEMO_HOOK_KEY=k\n")
+    t0 = time.time()
+    _run("load-context.py", tmp_path, {"session_id": "s11", "cwd": str(tmp_path), "source": "startup"}, "cli",
+         {"MNEMO_BRIEF_ARM": "full"})
+    st = mr.load("s11")
+    assert st and st["known"] == [] and t0 - 5 <= st["since"] <= time.time()
