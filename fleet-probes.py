@@ -27,27 +27,11 @@ from pathlib import Path
 _REPO = Path(__file__).resolve().parent
 
 
-def _load_env() -> dict:
-    for path in (os.path.expanduser("~/.claude/skills/mnemo/.env"), os.path.expanduser("~/.mnemo.env")):
-        try:
-            result: dict = {}
-            for line in open(path):
-                line = line.strip()
-                if "=" in line and not line.startswith("#"):
-                    k, v = line.split("=", 1)
-                    result[k.strip()] = v.strip()
-            return result
-        except Exception:
-            pass
-    return {}
+sys.path.insert(0, str(_REPO))
+import mnemo_config  # noqa: E402
 
-
-_env = _load_env()
-_api_key = os.getenv("MNEMO_HOOK_KEY") or _env.get("MNEMO_HOOK_KEY") or os.getenv("MNEMO_API_KEY") or _env.get("MNEMO_API_KEY", "")
-_base = (
-    os.getenv("MCP_URL", "").replace("/mcp/", "").rstrip("/")
-    or f"http://{os.getenv('MNEMO_HOST') or _env.get('MNEMO_HOST', 'localhost')}:{os.getenv('MNEMO_PORT') or _env.get('MNEMO_PORT', '80')}"
-).rstrip("/")
+_api_key = mnemo_config.api_key()
+_base = mnemo_config.base_url()   # had no MNEMO_BASE_URL: fell back to localhost:80 on the VMs
 
 
 def _mcp_call(tool: str, arguments: dict) -> dict:

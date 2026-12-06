@@ -1,8 +1,8 @@
 """Hooks must resolve the Mnemo server from MNEMO_BASE_URL (~/.mnemo.env), the single client source
 since 2026-09-26 (mnemo-cli.py, which memsave runs, resolves it the same way). They used to fall back to localhost:80, which dropped every correction on the VMs.
 
-Each hook resolves `_mnemo_base = ( ... ).rstrip("/")` at module top level; the test executes the file
-up to and including that block in a fresh namespace with HOME pointing at a temp dir, so nothing is
+Each hook resolves `_mnemo_base = mnemo_config.base_url()` at module top level; the test executes the file
+up to and including that line in a fresh namespace with HOME pointing at a temp dir, so nothing is
 sent anywhere."""
 import io
 import json
@@ -25,8 +25,8 @@ def _resolve(script: str, home: pathlib.Path, monkeypatch) -> str:
     monkeypatch.setenv("MNEMO_HOOK_KEY", "k")             # hooks exit before resolving without a key
     monkeypatch.setattr(sys, "stdin", io.StringIO(PAYLOAD))
     src = (ROOT / script).read_text()
-    start = src.index("_mnemo_base = (")
-    end = src.index(').rstrip("/")', src.index("\n)", start) - 1) + len(').rstrip("/")')
+    end = src.index("\n", src.index("_mnemo_base = mnemo_config.base_url()"))
+    monkeypatch.syspath_prepend(str(ROOT))                # a script's own dir is sys.path[0] when run
     ns: dict = {"__name__": "probe", "__file__": str(ROOT / script)}
     exec(compile(src[:end] + "\n", script, "exec"), ns)
     return ns["_mnemo_base"]
