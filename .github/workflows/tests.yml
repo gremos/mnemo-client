@@ -1,0 +1,19 @@
+# The repo's test command (project.json test.command) on every PR and push to master.
+# Retro 2026-12-06: PRs merged with "no checks reported".
+name: tests
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -q pytest
+      - run: python -m pytest tests -q
