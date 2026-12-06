@@ -15,6 +15,7 @@ import urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import brief_ab  # noqa: E402
 import memory_refresh as mr  # noqa: E402
+import mnemo_config  # noqa: E402
 from headless import is_headless, is_machine_prompt  # noqa: E402
 
 if is_headless():                               # claude -p: nobody reads it
@@ -38,30 +39,7 @@ except OSError:
     sys.exit(0)
 
 
-def _env() -> dict:
-    for path in (os.path.expanduser("~/.claude/skills/mnemo/.env"), os.path.expanduser("~/.mnemo.env")):
-        try:
-            out = {}
-            for line in open(path):
-                line = line.strip()
-                if "=" in line and not line.startswith("#"):
-                    k, v = line.split("=", 1)
-                    out[k.strip()] = v.strip()
-            return out
-        except Exception:
-            pass
-    return {}
-
-
-_e = _env()
-key = (os.environ.get("CLAUDE_PLUGIN_OPTION_API_TOKEN") or os.getenv("MNEMO_HOOK_KEY") or _e.get("MNEMO_HOOK_KEY")
-       or os.getenv("MNEMO_ADMIN_TOKEN") or _e.get("MNEMO_ADMIN_TOKEN")
-       or os.getenv("MNEMO_API_KEY") or _e.get("MNEMO_API_KEY", ""))
-base = (os.environ.get("CLAUDE_PLUGIN_OPTION_SERVER_URL")
-        or (os.getenv("MNEMO_BASE_URL") or _e.get("MNEMO_BASE_URL", "")).rstrip("/")
-        or os.getenv("MCP_URL", "").replace("/mcp/", "").rstrip("/")
-        or f"http://{os.getenv('MNEMO_HOST') or _e.get('MNEMO_HOST', 'localhost')}:"
-           f"{os.getenv('MNEMO_PORT') or _e.get('MNEMO_PORT', '80')}").rstrip("/")
+key, base = mnemo_config.api_key(), mnemo_config.base_url()
 if not key:
     sys.exit(0)
 headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream",

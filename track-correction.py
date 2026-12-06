@@ -16,6 +16,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import mnemo_config  # noqa: E402
 from headless import is_headless, is_machine_prompt  # noqa: E402
 
 if is_headless():                               # a claude -p task prompt is not a user correction
@@ -54,42 +55,11 @@ if not (is_correction(user_prompt) or after_interrupt(payload.get("transcript_pa
 # Resolve config: plugin env vars > legacy env files
 # ---------------------------------------------------------------------------
 
-def _load_legacy_env() -> dict:
-    for path in (
-        os.path.expanduser("~/.claude/skills/mnemo/.env"),
-        os.path.expanduser("~/.mnemo.env"),
-    ):
-        try:
-            result: dict = {}
-            for line in open(path):
-                line = line.strip()
-                if "=" in line and not line.startswith("#"):
-                    k, v = line.split("=", 1)
-                    result[k.strip()] = v.strip()
-            return result
-        except Exception:
-            pass
-    return {}
-
-_env = _load_legacy_env()
-
-api_key = (
-    os.environ.get("CLAUDE_PLUGIN_OPTION_API_TOKEN")
-    or os.getenv("MNEMO_HOOK_KEY") or _env.get("MNEMO_HOOK_KEY")
-    or os.getenv("MNEMO_ADMIN_TOKEN") or _env.get("MNEMO_ADMIN_TOKEN")
-    or os.getenv("MNEMO_API_KEY") or _env.get("MNEMO_API_KEY", "")
-)
+api_key = mnemo_config.api_key()
 if not api_key:
     sys.exit(0)
 
-_mnemo_base = (
-    os.environ.get("CLAUDE_PLUGIN_OPTION_SERVER_URL")
-    # Single source since 2026-09-26: MNEMO_BASE_URL in ~/.mnemo.env (laptop and VMs). Without it
-    # the hooks fell back to localhost:80 and silently dropped corrections fleet-wide.
-    or (os.getenv("MNEMO_BASE_URL") or _env.get('MNEMO_BASE_URL', '')).rstrip("/")
-    or os.getenv("MCP_URL", "").replace("/mcp/", "").rstrip("/")
-    or f"http://{os.getenv('MNEMO_HOST') or _env.get('MNEMO_HOST', 'localhost')}:{os.getenv('MNEMO_PORT') or _env.get('MNEMO_PORT', '80')}"
-).rstrip("/")
+_mnemo_base = mnemo_config.base_url()
 CLI_BASE = _mnemo_base
 # Note: project no longer resolved here — log_user_correction infers it server-side
 # from the recovered tool action's session, which is more reliable than a cwd guess.

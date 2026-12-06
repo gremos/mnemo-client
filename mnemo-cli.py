@@ -25,39 +25,11 @@ import urllib.error
 import urllib.request
 
 
-def _load_legacy_env() -> dict:
-    for path in (
-        os.path.expanduser("~/.claude/skills/mnemo/.env"),
-        os.path.expanduser("~/.mnemo.env"),
-    ):
-        try:
-            result: dict = {}
-            for line in open(path):
-                line = line.strip()
-                if "=" in line and not line.startswith("#"):
-                    k, v = line.split("=", 1)
-                    result[k.strip()] = v.strip()
-            return result
-        except Exception:
-            pass
-    return {}
+import mnemo_config  # noqa: E402  (the script dir is sys.path[0])
+from mnemo_config import cfg as _cfg  # noqa: E402
 
-_env = _load_legacy_env()
-
-def _cfg(key: str, default: str = "") -> str:
-    return os.getenv(key) or _env.get(key, default)
-
-MNEMO_KEY = (
-    os.environ.get("CLAUDE_PLUGIN_OPTION_API_TOKEN")
-    or _cfg("MNEMO_HOOK_KEY") or _cfg("MNEMO_ADMIN_TOKEN") or _cfg("MNEMO_API_KEY")
-)
-_mnemo_base = (
-    os.environ.get("CLAUDE_PLUGIN_OPTION_SERVER_URL")
-    # Single source since 2026-09-26: MNEMO_BASE_URL in ~/.mnemo.env (laptop and VMs).
-    or (os.getenv("MNEMO_BASE_URL") or _cfg('MNEMO_BASE_URL', '')).rstrip("/")
-    or os.getenv("MCP_URL", "").replace("/mcp/", "").rstrip("/")
-    or f"http://{_cfg('MNEMO_HOST', 'localhost')}:{_cfg('MNEMO_PORT', '80')}"
-).rstrip("/")
+MNEMO_KEY = mnemo_config.api_key()
+_mnemo_base = mnemo_config.base_url()
 
 # pc_id (audit only), as the hooks send it; the plugin data dir survives plugin updates.
 try:
