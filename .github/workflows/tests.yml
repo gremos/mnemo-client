@@ -1,5 +1,5 @@
 # The repo's test command (project.json test.command) on every PR and push to master.
-# Retro 2026-12-06: PRs merged with "no checks reported".
+# Retro 2026-12-06: PRs merged with "no checks reported". lint: pyflakes (ruff F) only, as in Mnemo (#329).
 name: tests
 on:
   pull_request:
@@ -17,3 +17,10 @@ jobs:
           python-version: "3.12"
       - run: python -m pip install -q pytest
       - run: python -m pytest tests -q
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uvx ruff@0.17.6 check --select F .
