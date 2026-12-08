@@ -88,4 +88,5 @@ for d in \$HOME/.claude \$HOME/.claude-team; do CLAUDE_CONFIG_DIR=\$d claude plu
   && CLAUDE_CONFIG_DIR=\$d claude plugin update mnemo@mnemo-marketplace --scope user; done          # laptop
 # every CC VM profile: the same two commands, as each profile's user (Mnemo .claude/docs/OPERATIONS.md › Propagate)
 bash ~/.claude/scripts/mnemo-verify-fleet.sh
+# hooks load at process start: restart open sessions (claude --resume) to pick up new hooks
 EOF
