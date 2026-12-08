@@ -26,10 +26,10 @@ Each call prints the server's JSON reply and exits non-zero on failure. For a `j
 1. **Scan the conversation for corrections** — any time the user said "no", "wrong", "don't do that", or corrected your output.
    For each correction, run `mnemo-cli.py draft-lesson` — the server handles dedup.
    A correction to a project skill's steps also gets `save_memory(type="anti-pattern",
-   project=<id>, tags=["correction", "skill:<name>"])`; otherwise use `draft_lesson` only.
+   project="<project.json id>", tags=["correction", "skill:<name>"])`; otherwise use `draft_lesson` only.
 
 2. **Project skills used this session** (`<repo>/.claude/skills/<name>/`): for each, run
-   `get_memories(project=<id>, tags=["skill:<name>"])`. Two or more on one point → propose
+   `get_memories(project="<project.json id>", tags=["skill:<name>"])`. Two or more on one point → propose
    the smallest edit to that skill (no net line growth), show the diff, apply once the user
    approves. One alone → leave it for a second.
 
