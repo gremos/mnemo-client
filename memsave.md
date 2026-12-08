@@ -25,23 +25,29 @@ Each call prints the server's JSON reply and exits non-zero on failure. For a `j
 
 1. **Scan the conversation for corrections** — any time the user said "no", "wrong", "don't do that", or corrected your output.
    For each correction, run `mnemo-cli.py draft-lesson` — the server handles dedup.
-   Never call `save_memory(type="anti-pattern")` — use `draft_lesson` instead.
+   A correction to a project skill's steps also gets `save_memory(type="anti-pattern",
+   project="<project.json id>", tags=["correction", "skill:<name>"])`; otherwise use `draft_lesson` only.
 
-2. **Judge whether retrieved memory materially helped this session** — did anything
+2. **Project skills used this session** (`<repo>/.claude/skills/<name>/`): for each, run
+   `get_memories(project="<project.json id>", tags=["skill:<name>"])`. Two or more on one point → propose
+   the smallest edit to that skill (no net line growth), show the diff, apply once the user
+   approves. One alone → leave it for a second.
+
+3. **Judge whether retrieved memory materially helped this session** — did anything
    surfaced at session start or via `get_memories`/`search_wiki` actually change what
    you did (avoided a repeat mistake, gave you the right file/pattern/context faster)?
    Answer honestly; "n/a, nothing was retrieved" is a legitimate `no`. This is a
    self-report signal, not a graded test — don't strain for a `yes`.
 
-3. **Run `mnemo-cli.py wrap`** with a brief summary of what was accomplished, plus
-   `--memory-helped yes|no` from step 2 (omit only if truly undecidable — e.g.
+4. **Run `mnemo-cli.py wrap`** with a brief summary of what was accomplished, plus
+   `--memory-helped yes|no` from step 3 (omit only if truly undecidable — e.g.
    a near-empty session with no retrieval at all).
    The server auto-promotes up to 20 pending lessons that pass the quality gate
    (directive ≥ 30 chars, rationale ≥ 20 chars, imperative verb for claude_md,
    trigger present for jit_hook). The response includes `lesson_sweep.promoted`
    and `lesson_sweep.kept_pending_reasons`.
 
-4. **Report** — N lessons drafted, N auto-promoted (from `lesson_sweep.promoted`),
+5. **Report** — N lessons drafted, N auto-promoted (from `lesson_sweep.promoted`),
    session wrapped. If `lesson_sweep.kept_pending > 0`, check
    `lesson_sweep.kept_pending_reasons`:
    - `missing_specific_trigger`: lesson from a correction has no safe trigger
@@ -53,5 +59,5 @@ Each call prints the server's JSON reply and exits non-zero on failure. For a `j
 
 - Never skip `wrap_session` — it feeds the RL loop.
 - Never call `save_memory(type="episode")` directly — that's `wrap_session`'s job.
-- Never call `save_memory(type="anti-pattern")` — use `draft_lesson` instead.
+- Never call `save_memory(type="anti-pattern")` except for a `skill:<name>` correction (step 1) — use `draft_lesson`.
 - Zero corrections is a positive signal — still wrap.
