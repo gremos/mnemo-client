@@ -355,7 +355,7 @@ class _Resp:
 
 class _Client:
     """Stdlib stand-in for the httpx.Client calls below. The hook runs under bare
-    /usr/bin/python3, which may lack httpx: on 102's gremos profile the ImportError was
+    /usr/bin/python3, which may lack httpx: on one VM profile the ImportError was
     swallowed and no session got a brief (2026-10). The other hooks already use urllib."""
 
     def __init__(self, timeout: float):

@@ -36,7 +36,8 @@ class _MCP(BaseHTTPRequestHandler):
         mems = []
         if p.get("name") == "get_memories":         # the server's `tags &&` overlap filter
             want = set(p.get("arguments", {}).get("tags") or [])
-            mems = [m for m in _MCP.MEMS if want & set(m["tags"])]
+            cut = p.get("arguments", {}).get("preview_chars") or 200      # the server cuts preview to this
+            mems = [{**m, "preview": m["preview"][:cut]} for m in _MCP.MEMS if want & set(m["tags"])]
         res = {"content": [{"type": "text", "text": json.dumps(served(mems))}]}
         out = f"data: {json.dumps({'jsonrpc': '2.0', 'id': body.get('id'), 'result': res})}\n\n"
         self.send_response(200)

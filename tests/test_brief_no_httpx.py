@@ -1,4 +1,4 @@
-"""load-context.py must deliver the session brief under a bare python3 without httpx (102's gremos
+"""load-context.py must deliver the session brief under a bare python3 without httpx (a VM
 profile lost every brief to a swallowed ImportError, 2026-10). A local fake MCP server answers."""
 import json
 import pathlib
