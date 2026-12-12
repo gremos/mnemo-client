@@ -38,7 +38,8 @@ class _MCP(BaseHTTPRequestHandler):
             res = {"content": [{"type": "text", "text": "Unexpected keyword argument preview_chars"}], "isError": True}
         else:
             cap = 200 if args.get("preview_chars") else 50
-            mems = (self.MEMS[:min(cap, args.get("limit", 10))]
+            pool = [m for m in self.MEMS if args.get("project") in (None, "*") or m["project"] == args["project"]]
+            mems = (pool[:min(cap, args.get("limit", 10))]
                     if p.get("name") == "get_memories" and not args.get("tags") else [])
             res = {"content": [{"type": "text", "text": json.dumps(mems)}]}
         out = f"data: {json.dumps({'jsonrpc': '2.0', 'id': body.get('id'), 'result': res})}\n\n"
@@ -120,8 +121,53 @@ def test_full_lines_survives_malformed_rows():
     assert len(lines) == 1 and "ok-row" in lines[0] and omitted == 0
 
 
-def test_arm_split_is_stable_and_mostly_full():
+def test_arm_split_is_stable_and_half_h4():
+    """Live A/B (Mnemo r5, 2026-12-12): h4 vs full, half each; the old 15-line brief is retired (forced only)."""
     arms = [brief_ab.arm(f"session-{i}") for i in range(2000)]
     assert arms == [brief_ab.arm(f"session-{i}") for i in range(2000)]
-    share = arms.count("brief") / len(arms)
-    assert 0.15 < share < 0.25 and set(arms) == {"brief", "full"}
+    share = arms.count("h4") / len(arms)
+    assert 0.45 < share < 0.55 and set(arms) == {"h4", "full"}
+
+
+def test_h4_arm_indexes_other_projects_and_keeps_its_own_whole(tmp_path):
+    """r5 replay: this project's and __global__ memories at 400 chars, one id + 120-char line for every other
+    project's: non-inferior to full with 41% fewer chars (Mnemo .scratch/knowledge-delivery/r5-context-size.md)."""
+    old = _MCP.MEMS
+    _MCP.MEMS = old[:5] + [_mem(i, "__global__") for i in range(5, 8)] + [_mem(i, "other") for i in range(8, 12)]
+    try:
+        ctx, _ = _run(tmp_path, "h4")
+    finally:
+        _MCP.MEMS = old
+    assert "arm: h4" in ctx
+    ctx = _with_parts(tmp_path, ctx)
+    for i in range(8):                        # own project + __global__: whole
+        assert f"end-{i}" in ctx, i
+    for i in range(8, 12):                    # other projects: one index line with the id to fetch
+        assert f"fact-{i} " in ctx and f"end-{i}" not in ctx and f"{i:08d}-1111" in ctx, i
+    assert "get_memory" in ctx
+
+
+def test_h4_keeps_own_project_whole_even_from_the_cross_project_fetch():
+    """Own-project overflow can come back through the `*` call (_src 1): still this project's, so still whole."""
+    rows = brief_ab.h4_rows([{**_mem(1, "p"), "_src": 1}, {**_mem(2, "other"), "_src": 1}], "p")
+    assert rows[0]["preview"].endswith("end-1") and rows[1]["preview"].startswith("id=")
+
+
+def test_h4_without_a_project_falls_back_to_full(tmp_path):
+    import os
+    srv = HTTPServer(("127.0.0.1", 0), _MCP)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    (tmp_path / ".mnemo.env").write_text(f"MNEMO_BASE_URL=http://127.0.0.1:{srv.server_port}\nMNEMO_HOOK_KEY=k\n")
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    env = {"HOME": str(tmp_path), "PATH": os.environ["PATH"], "MNEMO_BRIEF_ARM": "h4"}
+    r = subprocess.run([sys.executable, str(ROOT / "load-context.py")], env=env, capture_output=True, text=True,
+                       input=json.dumps({"session_id": "t", "cwd": str(plain), "source": "startup"}), timeout=30)
+    srv.shutdown()
+    assert "arm: full" in r.stdout and "arm: h4" not in r.stdout
+
+
+def test_refresh_under_h4_indexes_other_projects():
+    import memory_refresh as mr
+    text, shown = mr.injection_text([_mem(1, "p"), _mem(2, "other")], "h4", "p")
+    assert "end-1" in text and "end-2" not in text and "id=00000002" in text and len(shown) == 2

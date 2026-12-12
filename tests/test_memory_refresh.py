@@ -86,7 +86,7 @@ def test_state_round_trip_is_private(tmp_path, monkeypatch):
     monkeypatch.setenv("CLAUDE_PLUGIN_DATA", str(tmp_path))
     mr.mark_brief("s1", [_mem(1)["id"]], NOW)
     st = mr.load("s1")
-    assert st == {"since": NOW, "checked": NOW, "known": [_mem(1)["id"]]}
+    assert st == {"since": NOW, "checked": NOW, "known": [_mem(1)["id"]], "arm": "full", "project": ""}
     assert (mr._file("s1").stat().st_mode & 0o777) == 0o600
     assert mr.load("other") is None
 

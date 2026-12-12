@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """memory-refresh.py — UserPromptSubmit: inject memories saved since this session's brief (memory_refresh.py).
 
-At most one server check per INTERVAL per session; full brief arm, typed prompts and briefed sessions only.
+At most one server check per INTERVAL per session; whole-catalog arms (full, h4), typed prompts and briefed sessions only.
 Fail-open: any error → silent exit 0, and the next check waits a full interval.
 """
 from __future__ import annotations
@@ -25,7 +25,7 @@ try:
 except Exception:
     sys.exit(0)
 session = payload.get("session_id", "")
-if not session or brief_ab.arm(session) != "full" or is_machine_prompt(payload.get("prompt", "")):
+if not session or not brief_ab.whole(brief_ab.arm(session)) or is_machine_prompt(payload.get("prompt", "")):
     sys.exit(0)
 state = mr.load(session)
 now = time.time()
@@ -86,7 +86,7 @@ except Exception:
     sys.exit(0)
 if not new:
     sys.exit(0)
-text, shown = mr.injection_text(new)
+text, shown = mr.injection_text(new, state.get("arm", "full"), state.get("project", ""))
 if not shown:
     sys.exit(0)
 state["known"] = sorted(set(state.get("known", [])) | {m["id"] for m in shown if m.get("id")})

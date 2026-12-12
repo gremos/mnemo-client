@@ -3,7 +3,8 @@
 Prompt replay on 40 real prompts that need a stored memory: the old brief (15 memories, 80-char previews) scored like
 no memory; the whole curated catalog at session start scored 77.5% vs 2.5% without memory (Sonnet 5.5); per-prompt
 retrieval 40-52% (it found the needed memory only ~55% of the time). Curated stores are small (~80-150 memories), so
-the full arm shows all of them. Arms are stable per session: 20% keep the old brief for the live readout.
+the full arm shows all of them. Arms are stable per session. Since 2026-12-12 half the sessions get h4 (other
+projects' memories as one index line, Mnemo r5 replay) for the live A/B against full.
 """
 from __future__ import annotations
 
@@ -13,8 +14,9 @@ import os
 import time
 from pathlib import Path
 
-ARMS = ("brief", "full")
-CONTROL_SHARE = 20      # % of sessions on the old brief
+ARMS = ("brief", "full", "h4")
+H4_SHARE = 50           # % of sessions on h4 (live A/B vs full, 2026-12-12); "brief" is retired, forced only
+INDEX_CHARS = 120       # h4: one line per other project's memory (Mnemo r5 replay: non-inferior, 41% fewer chars)
 FULL_BUDGET = 64000     # chars (~16k tokens, cached after the first turn): room for a ~150-memory store at 400 chars, as
                         # replayed; lessons and pending keep their own budgets
 PAGE = {"limit": 200, "preview_chars": 400}   # Mnemo server >= ticket 27: whole memories, bigger page
@@ -26,7 +28,31 @@ def arm(session_id: str) -> str:
     if forced in ARMS:
         return forced
     h = int(hashlib.sha256(("brief:" + (session_id or "")).encode()).hexdigest(), 16)
-    return "brief" if h % 100 < CONTROL_SHARE else "full"
+    return "h4" if h % 100 < H4_SHARE else "full"
+
+
+def whole(arm_name: str) -> bool:
+    """Arms that fetch the whole catalog and show it through the brief-part hooks."""
+    return arm_name in ("full", "h4")
+
+
+H4_NOTE = ("    (Memories from other projects show one summary line with their id; get_memory(id) returns the full "
+           "text. Read one when it could change what you do.)")
+
+
+def h4_rows(mems: list[dict], project: str) -> list[dict]:
+    """h4: this project's and __global__ memories keep their preview; every other project's becomes
+    `id=<id> <first INDEX_CHARS chars>…`. Decided by the memory's own project, not by which fetch returned it."""
+    keep = {str(project or "").lower(), "__global__"}
+    out = []
+    for m in mems:
+        if not isinstance(m, dict) or str(m.get("project") or "").lower() in keep:
+            out.append(m)
+            continue
+        text = " ".join(str(m.get("preview", "")).split())
+        short = text[:INDEX_CHARS] + ("…" if len(text) > INDEX_CHARS else "")
+        out.append({**m, "preview": f"id={m.get('id', '?')} {short}"})
+    return out
 
 
 def merge(*lists: list[dict]) -> list[dict]:
