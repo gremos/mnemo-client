@@ -94,9 +94,23 @@ def test_silent_for_other_tools_or_no_skill_name(tmp_path, srv):
     assert _hook(tmp_path, {}) is None
 
 
-def test_headless_runs_get_them_too(tmp_path, srv):
-    """A `claude -p` run (fleet-health, mnemo-audit) uses skills as much as a typed session does."""
-    assert "Wrong: step 1" in _hook(tmp_path, {"skill": "deploy-check"}, entry="sdk-cli")["additionalContext"]
+def test_headless_runs_stay_silent(tmp_path, srv):
+    """headless.py contract: a `claude -p` run gets no injected context."""
+    assert _hook(tmp_path, {"skill": "deploy-check"}, entry="sdk-cli") is None
+
+
+def test_only_a_slash_command_counts_as_a_typed_skill(tmp_path, srv):
+    base = {"session_id": "s1", "cwd": str(tmp_path), "hook_event_name": "UserPromptSubmit"}
+    for prompt in ("/home/user/notes.txt please read", "/deploy-check/x"):
+        assert not _run("skill-memories.py", tmp_path, {**base, "prompt": prompt}, "cli").strip(), prompt
+    assert not [c for c in _MCP.calls if c[0] == "get_memories"]       # no server round-trip either
+    assert _run("skill-memories.py", tmp_path, {**base, "prompt": "/deploy-check"}, "cli").strip()
+
+
+def test_memories_that_do_not_fit_are_counted(tmp_path, srv):
+    _MCP.MEMS = [_mem(i, ["skill:deploy-check"], content="Wrong: " + "x " * 600) for i in range(30)]
+    text = _hook(tmp_path, {"skill": "deploy-check"})["additionalContext"]
+    assert "more for this skill" in text
 
 
 def test_fails_open_when_the_server_is_down(tmp_path):
