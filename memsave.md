@@ -24,9 +24,17 @@ Each call prints the server's JSON reply and exits non-zero on failure. For a `j
 ## Procedure
 
 1. **Scan the conversation for corrections** — any time the user said "no", "wrong", "don't do that", or corrected your output.
-   For each correction, run `mnemo-cli.py draft-lesson` — the server handles dedup.
+   Route each one to exactly **one** destination (never two):
+   - **command** — a Bash pattern decides it (a command, a flag, a host): add it to `~/.claude/command-rules.json`
+     with `"enabled": false`, an `id`, the `message` naming the fix and a placeholder `pattern`. `retro` writes the
+     pattern and `when`, replays it (`scripts/replay_rules.py`, ships at ≥95% real matches) and enables it.
+   - **code** — a lint rule or test in a repo decides it: name it in the session report for `retro`, which adds the
+     rule or test to that repo.
+   - **judgment, this repo only** — propose a line for the repo's `CLAUDE.md`/`CONTEXT.md`; add it once the user approves.
+   - **judgment that crosses repos, or a tool/CLI fact** — run `mnemo-cli.py draft-lesson` (the server dedups).
    A correction to a project skill's steps also gets `save_memory(type="anti-pattern",
-   project="<project.json id>", tags=["correction", "skill:<name>"])`; otherwise use `draft_lesson` only.
+   project="<project.json id>", tags=["correction", "skill:<name>"])`. Every commit that carries a routed
+   correction ends with a `Routed-correction: <one-line summary>` trailer, so the audit can count routing.
 
 2. **Project skills used this session** (`<repo>/.claude/skills/<name>/`): for each, run
    `get_memories(project="<project.json id>", tags=["skill:<name>"])`. Two or more on one point → propose
