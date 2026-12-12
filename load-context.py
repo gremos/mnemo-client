@@ -214,6 +214,8 @@ _in_project = bool(cwd) and (
     or _has_project_json(cwd)
 )
 _brief_project = project if _in_project else "*"
+if _brief_arm == "h4" and _brief_project == "*":   # h4 keeps this project's memories whole: none here, so full
+    _brief_arm = "full"
 if not _query and project and not _in_home:
     _query = project
 
@@ -382,7 +384,8 @@ def _mark_brief() -> None:
     if not brief_ab.whole(_brief_arm):
         return
     try:
-        memory_refresh.mark_brief(session_id, [m.get("id") for m in memories if isinstance(m, dict)], _brief_started)
+        memory_refresh.mark_brief(session_id, [m.get("id") for m in memories if isinstance(m, dict)], _brief_started,
+                                  _brief_arm, _brief_project)
     except OSError:
         pass
 
@@ -570,8 +573,8 @@ for _les in active_lessons[:5]:
 pitfall_lines = []
 if brief_ab.whole(_brief_arm):                   # brief_ab.py: all of them, own budget (h4: others as index lines)
     pitfalls = []
-    context_mems, _full_lines = [], brief_ab.full_lines(brief_ab.h4_rows(memories) if _brief_arm == "h4"
-                                                        else memories)
+    context_mems, _full_lines = [], brief_ab.full_lines(brief_ab.h4_rows(memories, _brief_project)
+                                                        if _brief_arm == "h4" else memories)
     if _brief_arm == "h4" and _full_lines[0]:
         _full_lines = ([brief_ab.H4_NOTE] + _full_lines[0], _full_lines[1])
 else:
@@ -624,8 +627,9 @@ else:
         try:
             brief_ab.write_parts(session_id, _parts)
             _shown = sum(p.count("\n    •") for p in _parts)
-            _total = len(_fl) + _omitted
-            lines.append(f"  Stored memories: {_shown} of {_total}, whole, in {len(_parts)} part(s) injected beside "
+            _total = sum(1 for x in _fl if x.startswith("    •")) + _omitted     # h4's note line is not a memory
+            _how = "whole" if _brief_arm == "full" else "this project's whole, others as index lines"
+            lines.append(f"  Stored memories: {_shown} of {_total}, {_how}, in {len(_parts)} part(s) injected beside "
                          f"this brief.")
         except OSError:
             lines.append("  Stored memories: unavailable this session (could not write the parts file).")

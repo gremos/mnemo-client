@@ -4,7 +4,7 @@ The brief is a snapshot taken at SessionStart (load-context.py), and sessions st
 2026-12-06, 11 of 13 interactive sessions stayed open more than 24 h and carried 99% of the typed prompts, while
 host01 saved 41 memories (~3 a day). load-context.py records the full brief's memory ids and start time here; the
 UserPromptSubmit hook checks at most every INTERVAL seconds and injects the memories created since that are not
-already in context. Full brief arm only (brief_ab.py), so the brief A/B stays clean.
+already in context. Whole-catalog arms only (brief_ab.whole: full, h4), so the brief A/B stays clean.
 """
 from __future__ import annotations
 
@@ -55,10 +55,12 @@ def _prune() -> None:
             pass
 
 
-def mark_brief(session_id: str, ids: list[str], since: float) -> None:
-    """A new brief (startup, resume, clear, compact) starts the session's state over."""
+def mark_brief(session_id: str, ids: list[str], since: float, arm: str = "full", project: str = "") -> None:
+    """A new brief (startup, resume, clear, compact) starts the session's state over; the arm and project it used
+    decide how later memories are shown (h4: other projects' as index lines)."""
     _prune()
-    save(session_id, {"since": since, "checked": since, "known": sorted({i for i in ids if i})})
+    save(session_id, {"since": since, "checked": since, "known": sorted({i for i in ids if i}), "arm": arm,
+                      "project": project})
 
 
 def load(session_id: str) -> dict | None:
@@ -136,11 +138,11 @@ def new_memories(mems: list, state: dict, saved: list[str]) -> list[dict]:
     return out
 
 
-def injection_text(mems: list[dict]) -> tuple[str, list[dict]]:
+def injection_text(mems: list[dict], arm: str = "full", project: str = "") -> tuple[str, list[dict]]:
     """(hook text, the memories it shows): what does not fit one hook comes in the next check."""
     lines, shown, used = [], [], 0
     for m in mems:
-        line = brief_ab.full_lines([m])[0]
+        line = brief_ab.full_lines(brief_ab.h4_rows([m], project) if arm == "h4" else [m])[0]
         if not line:
             continue
         if used + len(line[0]) > brief_ab.HOOK_CAP - 400:

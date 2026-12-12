@@ -145,3 +145,29 @@ def test_h4_arm_indexes_other_projects_and_keeps_its_own_whole(tmp_path):
     for i in range(8, 12):                    # other projects: one index line with the id to fetch
         assert f"fact-{i} " in ctx and f"end-{i}" not in ctx and f"{i:08d}-1111" in ctx, i
     assert "get_memory" in ctx
+
+
+def test_h4_keeps_own_project_whole_even_from_the_cross_project_fetch():
+    """Own-project overflow can come back through the `*` call (_src 1): still this project's, so still whole."""
+    rows = brief_ab.h4_rows([{**_mem(1, "p"), "_src": 1}, {**_mem(2, "other"), "_src": 1}], "p")
+    assert rows[0]["preview"].endswith("end-1") and rows[1]["preview"].startswith("id=")
+
+
+def test_h4_without_a_project_falls_back_to_full(tmp_path):
+    import os
+    srv = HTTPServer(("127.0.0.1", 0), _MCP)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    (tmp_path / ".mnemo.env").write_text(f"MNEMO_BASE_URL=http://127.0.0.1:{srv.server_port}\nMNEMO_HOOK_KEY=k\n")
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    env = {"HOME": str(tmp_path), "PATH": os.environ["PATH"], "MNEMO_BRIEF_ARM": "h4"}
+    r = subprocess.run([sys.executable, str(ROOT / "load-context.py")], env=env, capture_output=True, text=True,
+                       input=json.dumps({"session_id": "t", "cwd": str(plain), "source": "startup"}), timeout=30)
+    srv.shutdown()
+    assert "arm: full" in r.stdout and "arm: h4" not in r.stdout
+
+
+def test_refresh_under_h4_indexes_other_projects():
+    import memory_refresh as mr
+    text, shown = mr.injection_text([_mem(1, "p"), _mem(2, "other")], "h4", "p")
+    assert "end-1" in text and "end-2" not in text and "id=00000002" in text and len(shown) == 2
