@@ -379,7 +379,7 @@ memories: list = []
 
 def _mark_brief() -> None:
     """memory-refresh.py injects, later in the session, the memories this brief did not have."""
-    if _brief_arm != "full":
+    if not brief_ab.whole(_brief_arm):
         return
     try:
         memory_refresh.mark_brief(session_id, [m.get("id") for m in memories if isinstance(m, dict)], _brief_started)
@@ -445,7 +445,7 @@ try:
             out = json.loads(raw) if isinstance(raw, str) else []
             return out if isinstance(out, list) else []
 
-        if _brief_arm == "full":
+        if brief_ab.whole(_brief_arm):
             # brief_ab.py: this project's memories, then every project's, whole and all of them; a server older
             # than preview_chars gets today's 50-cap call instead of losing the brief.
             def _full(a: dict, rpc_id: int) -> list:
@@ -568,9 +568,12 @@ for _les in active_lessons[:5]:
     char_used += len(_dline)
 
 pitfall_lines = []
-if _brief_arm == "full":                         # brief_ab.py: all of them, full preview, own budget
+if brief_ab.whole(_brief_arm):                   # brief_ab.py: all of them, own budget (h4: others as index lines)
     pitfalls = []
-    context_mems, _full_lines = [], brief_ab.full_lines(memories)
+    context_mems, _full_lines = [], brief_ab.full_lines(brief_ab.h4_rows(memories) if _brief_arm == "h4"
+                                                        else memories)
+    if _brief_arm == "h4" and _full_lines[0]:
+        _full_lines = ([brief_ab.H4_NOTE] + _full_lines[0], _full_lines[1])
 else:
     _full_lines = None
 for m in pitfalls:
