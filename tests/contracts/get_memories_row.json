@@ -1,0 +1,4 @@
+{
+  "_doc": "Keys of one get_memories row, copied from the Mnemo server repo (docs/contracts/get_memories_row.json, kept by its test). Test fakes serve only these keys (tests/contract.py): a fake that added `project` let 2.6.13 ship a brief arm that indexed every memory. Update with the server copy.",
+  "keys": ["access_count", "channel", "created_at", "id", "importance", "preview", "score", "scope", "tags", "type"]
+}

@@ -8,6 +8,8 @@ import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'tests'))
+from contract import served  # noqa: E402
 MEM = {"id": "11111111-1111-1111-1111-111111111111", "type": "anti-pattern", "importance": 9,
        "preview": "Wrong: probe. Correct: probe-ok.", "tags": [], "project": "p", "scope": "user"}
 
@@ -18,7 +20,7 @@ class _MCP(BaseHTTPRequestHandler):
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         name = body.get("params", {}).get("name")
-        text = json.dumps(self.MEMS if name == "get_memories" else self.LESSONS if name == "get_active_lessons" else [])
+        text = json.dumps(served(self.MEMS) if name == "get_memories" else self.LESSONS if name == "get_active_lessons" else [])
         out = f"data: {json.dumps({'jsonrpc': '2.0', 'id': body.get('id'), 'result': {'content': [{'type': 'text', 'text': text}]}})}\n\n"
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")

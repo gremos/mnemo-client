@@ -10,6 +10,8 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / 'tests'))
+from contract import served  # noqa: E402
 import headless  # noqa: E402
 sys.path.insert(0, str(ROOT / "tests"))
 from test_wiki_ab import _local_wiki  # noqa: E402
@@ -31,7 +33,7 @@ def _server(hits):
         def do_POST(self):
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])) or b"{}")
             hits.append(self.path)
-            text = json.dumps([MEM] if body.get("params", {}).get("name") == "get_memories" else [])
+            text = json.dumps(served([MEM]) if body.get("params", {}).get("name") == "get_memories" else [])
             out = f"data: {json.dumps({'jsonrpc': '2.0', 'id': body.get('id'), 'result': {'content': [{'type': 'text', 'text': text}]}})}\n\n"
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream")

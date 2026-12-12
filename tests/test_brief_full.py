@@ -14,6 +14,8 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / 'tests'))
+from contract import served  # noqa: E402
 import brief_ab  # noqa: E402
 
 
@@ -39,8 +41,8 @@ class _MCP(BaseHTTPRequestHandler):
         else:
             cap = 200 if args.get("preview_chars") else 50
             pool = [m for m in self.MEMS if args.get("project") in (None, "*") or m["project"] == args["project"]]
-            mems = ([{k: v for k, v in m.items() if k != "project"} for m in pool[:min(cap, args.get("limit", 10))]]
-                    if p.get("name") == "get_memories" and not args.get("tags") else [])   # rows carry no project
+            mems = (served(pool[:min(cap, args.get("limit", 10))])
+                    if p.get("name") == "get_memories" and not args.get("tags") else [])
             res = {"content": [{"type": "text", "text": json.dumps(mems)}]}
         out = f"data: {json.dumps({'jsonrpc': '2.0', 'id': body.get('id'), 'result': res})}\n\n"
         self.send_response(200)
