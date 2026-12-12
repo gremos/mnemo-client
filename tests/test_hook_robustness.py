@@ -47,7 +47,8 @@ READS = {"load-context.py": ["config.json"],
          "guard-action.py": [],
          "track-correction.py": [],
          "wiki-topic.py": ["wiki-map.json", f"wiki-map-state/{SID}.json", f"wiki-topic/{SID}.json"],
-         "memory-refresh.py": [f"memory-refresh/{_H}.json"]}
+         "memory-refresh.py": [f"memory-refresh/{_H}.json"],
+         "skill-memories.py": []}
 BAD = {"missing": None, "truncated": "{tru", "list": "[]", "null": "null",
        "wrong-types": json.dumps({"since": "x", "checked": None, "known": 5, "written": "x", "parts": 5, "root": 5,
                                   "sig": 5, "rows": [["a"]], "pc_id": 5, "id": 5})}

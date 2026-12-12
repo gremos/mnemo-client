@@ -114,6 +114,19 @@
             ]
           }
         ]
+      },
+      {
+        "matcher": "Skill",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/skill-memories.py"
+            ],
+            "timeout": 5
+          }
+        ]
       }
     ],
     "UserPromptSubmit": [
@@ -148,6 +161,18 @@
             "command": "/usr/bin/python3",
             "args": [
               "${CLAUDE_PLUGIN_ROOT}/memory-refresh.py"
+            ],
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/python3",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/skill-memories.py"
             ],
             "timeout": 5
           }
