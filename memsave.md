@@ -32,9 +32,11 @@ Each call prints the server's JSON reply and exits non-zero on failure. For a `j
      rule or test to that repo.
    - **judgment, this repo only** — propose a line for the repo's `CLAUDE.md`/`CONTEXT.md`; add it once the user approves.
    - **judgment that crosses repos, or a tool/CLI fact** — run `mnemo-cli.py draft-lesson` (the server dedups).
-   A correction to a project skill's steps also gets `save_memory(type="anti-pattern",
-   project="<project.json id>", tags=["correction", "skill:<name>"])`. Every commit that carries a routed
-   correction ends with a `Routed-correction: <one-line summary>` trailer, so the audit can count routing.
+   The one exception to "one destination": a correction to a project skill's steps also gets
+   `save_memory(type="anti-pattern", project="<project.json id>", tags=["correction", "skill:<name>"])`, which the
+   skill-memories hook delivers when that skill loads. Whoever commits a routed correction (the rule file, the lint
+   rule or test, the approved CLAUDE.md/CONTEXT.md line) ends that commit with a `Routed-correction: <one-line
+   summary>` trailer, so the audit can count routing; draft-lesson routes are counted on the server.
 
 2. **Project skills used this session** (`<repo>/.claude/skills/<name>/`): for each, run
    `get_memories(project="<project.json id>", tags=["skill:<name>"])`. Two or more on one point → propose
@@ -55,7 +57,7 @@ Each call prints the server's JSON reply and exits non-zero on failure. For a `j
    trigger present for jit_hook). The response includes `lesson_sweep.promoted`
    and `lesson_sweep.kept_pending_reasons`.
 
-5. **Report** — N lessons drafted, N auto-promoted (from `lesson_sweep.promoted`),
+5. **Report** — corrections routed per destination (command / code / CLAUDE.md line / lesson), N lessons drafted, N auto-promoted (from `lesson_sweep.promoted`),
    session wrapped. If `lesson_sweep.kept_pending > 0`, check
    `lesson_sweep.kept_pending_reasons`:
    - `missing_specific_trigger`: lesson from a correction has no safe trigger
@@ -67,5 +69,5 @@ Each call prints the server's JSON reply and exits non-zero on failure. For a `j
 
 - Never skip `wrap_session` — it feeds the RL loop.
 - Never call `save_memory(type="episode")` directly — that's `wrap_session`'s job.
-- Never call `save_memory(type="anti-pattern")` except for a `skill:<name>` correction (step 1) — use `draft_lesson`.
+- Never call `save_memory(type="anti-pattern")` except for a `skill:<name>` correction (step 1); route every other correction per step 1 (`draft_lesson` only for cross-repo judgment or tool/CLI facts).
 - Zero corrections is a positive signal — still wrap.
