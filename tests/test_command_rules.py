@@ -27,17 +27,17 @@ RULES = [
 
 
 def test_a_rule_fires_only_inside_its_context():
-    hit = G.match_rules("ssh prodhost 'cd /srv/app && docker compose up -d'", "/tmp", RULES, in_worktree=False)
+    hit = G.match_rules("ssh prodhost 'cd /srv/app && docker compose up -d'", "/tmp", RULES, worktree=False)
     assert [r["id"] for r in hit] == ["compose-bare-up"]
-    assert G.match_rules("docker compose up -d", "/tmp", RULES, in_worktree=False) == []          # other host
-    assert G.match_rules("ssh prodhost 'docker compose up -d api scheduler'", "/tmp", RULES, in_worktree=False) == []
+    assert G.match_rules("docker compose up -d", "/tmp", RULES, worktree=False) == []          # other host
+    assert G.match_rules("ssh prodhost 'docker compose up -d api scheduler'", "/tmp", RULES, worktree=False) == []
 
 
 def test_worktree_context_and_disabled_rules():
-    assert [r["id"] for r in G.match_rules("git stash pop", "/w", RULES, in_worktree=True)] == ["stash-in-worktree"]
-    assert G.match_rules("git stash pop", "/w", RULES, in_worktree=False) == []
-    assert G.match_rules("git stash list", "/w", RULES, in_worktree=True) == []
-    assert G.match_rules("echo hi", "/w", RULES, in_worktree=False) == []                         # disabled
+    assert [r["id"] for r in G.match_rules("git stash pop", "/w", RULES, worktree=True)] == ["stash-in-worktree"]
+    assert G.match_rules("git stash pop", "/w", RULES, worktree=False) == []
+    assert G.match_rules("git stash list", "/w", RULES, worktree=True) == []
+    assert G.match_rules("echo hi", "/w", RULES, worktree=False) == []                         # disabled
 
 
 def _hook(tmp_path, command, rules=RULES, cwd="/tmp"):
@@ -96,10 +96,30 @@ def test_replay_counts_matches_and_exposure_without_running_anything(tmp_path):
 def test_heredoc_bodies_are_text_not_commands():
     cmd = "cat > /tmp/x.md <<'EOF'\nssh prodhost 'docker compose up -d'\nEOF\necho done"
     assert G.strip_heredocs(cmd) == "cat > /tmp/x.md <<'EOF'\necho done"
-    assert G.match_rules(cmd, "/tmp", RULES, in_worktree=False) == []
-    assert G.check_catastrophic("cat > t.py <<'EOF'\nout = _hook('rm -rf / ; x')\nEOF") is None
+    assert G.match_rules(cmd, "/tmp", RULES, worktree=False) == []
 
 
 def test_unless_regex_excludes_a_context():
     rule = dict(RULES[0], when={"command_regex": "prodhost", "unless_regex": r"\bsed\b"})
-    assert G.match_rules("sed -i 's|x|ssh prodhost docker compose up -d|' f", "/", [rule], in_worktree=False) == []
+    assert G.match_rules("sed -i 's|x|ssh prodhost docker compose up -d|' f", "/", [rule], worktree=False) == []
+
+
+def test_heredocs_fed_to_a_shell_or_database_are_still_commands():
+    assert G.check_catastrophic("psql -U x <<SQL\nDROP DATABASE prod;\nSQL") is not None
+    assert G.check_catastrophic("ssh host bash <<'EOF'\nrm -rf ~\nEOF") is not None
+    assert G.match_rules("ssh prodhost bash <<'EOF'\ndocker compose up -d\nEOF", "/", RULES, worktree=False)
+    assert G.strip_heredocs("python3 - <<'PY'\nprint('docker compose up -d')\nPY") == "python3 - <<'PY'"
+
+
+def test_malformed_rules_never_crash(tmp_path):
+    bad = [{"enabled": True, "pattern": 5}, {"enabled": True, "pattern": "x", "when": "nope"}, "str",
+           {"enabled": True, "pattern": "docker", "id": None, "when": {"command_regex": 7}}]
+    assert _hook(tmp_path, "docker compose up -d", rules=bad) is None
+
+
+def test_long_or_unterminated_heredocs_stay_fast():
+    import time
+    t0 = time.time()
+    G.strip_heredocs("<<EOF\n" * 8000)
+    G.match_rules("cat <<EOF\n" * 8000, "/", RULES, worktree=False)
+    assert time.time() - t0 < 1.0

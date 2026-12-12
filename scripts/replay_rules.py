@@ -51,8 +51,8 @@ def replay(rules: list[dict], files: list[str], exclude: set[str]) -> dict:
                         out[r["id"]]["exposure"] += 1
                 except re.error:
                     continue
-            for r in guard.match_rules(cmd, cwd, rules, in_worktree=wt):
-                m = re.search(r["pattern"], guard.strip_heredocs(cmd))      # show the matched span, for judging
+            for r in guard.match_rules(cmd, cwd, rules, worktree=wt):
+                m = re.search(r["pattern"], guard.strip_heredocs(cmd), re.M)      # show the matched span, for judging
                 span = cmd if not m else "…" + guard.strip_heredocs(cmd)[max(0, m.start() - 60):m.end() + 40] + "…"
                 out[r["id"]]["matches"].append((session[:8], span))
     return {"calls": calls, "rules": dict(out)}
