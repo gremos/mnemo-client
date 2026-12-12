@@ -16,6 +16,8 @@ import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / 'tests'))
+from contract import served  # noqa: E402
 import memory_refresh as mr  # noqa: E402
 from test_headless import _run  # noqa: E402
 
@@ -119,7 +121,7 @@ class _MCP(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         p = body.get("params", {})
         _MCP.calls.append((p.get("name") or body.get("method"), p.get("arguments", {}), dict(self.headers)))
-        text = json.dumps(_MCP.MEMS if p.get("name") == "get_memories" else [])
+        text = json.dumps(served(_MCP.MEMS) if p.get("name") == "get_memories" else [])
         out = f"data: {json.dumps({'jsonrpc': '2.0', 'id': body.get('id'), 'result': {'content': [{'type': 'text', 'text': text}]}})}\n\n"
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
