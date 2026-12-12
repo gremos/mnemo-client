@@ -463,7 +463,13 @@ try:
                 every = _full({**base, "project": "*"}, 7)
             except Exception:
                 every = []
-            memories = brief_ab.merge(own, every)
+            glob = []                                # h4 keeps __global__ whole: rows carry no project, so fetch them
+            if _brief_arm == "h4":
+                try:
+                    glob = _full({**base, "project": "__global__"}, 8)
+                except Exception:
+                    glob = []
+            memories = brief_ab.merge(own, glob, every) if _brief_arm == "h4" else brief_ab.merge(own, every)
             args = {**base, "project": "*"}          # nothing left for the cross-project fallback below
         else:
             args: dict = {"limit": 15, "scope": "both"}

@@ -39,8 +39,8 @@ class _MCP(BaseHTTPRequestHandler):
         else:
             cap = 200 if args.get("preview_chars") else 50
             pool = [m for m in self.MEMS if args.get("project") in (None, "*") or m["project"] == args["project"]]
-            mems = (pool[:min(cap, args.get("limit", 10))]
-                    if p.get("name") == "get_memories" and not args.get("tags") else [])
+            mems = ([{k: v for k, v in m.items() if k != "project"} for m in pool[:min(cap, args.get("limit", 10))]]
+                    if p.get("name") == "get_memories" and not args.get("tags") else [])   # rows carry no project
             res = {"content": [{"type": "text", "text": json.dumps(mems)}]}
         out = f"data: {json.dumps({'jsonrpc': '2.0', 'id': body.get('id'), 'result': res})}\n\n"
         self.send_response(200)
@@ -148,8 +148,9 @@ def test_h4_arm_indexes_other_projects_and_keeps_its_own_whole(tmp_path):
 
 
 def test_h4_keeps_own_project_whole_even_from_the_cross_project_fetch():
-    """Own-project overflow can come back through the `*` call (_src 1): still this project's, so still whole."""
-    rows = brief_ab.h4_rows([{**_mem(1, "p"), "_src": 1}, {**_mem(2, "other"), "_src": 1}], "p")
+    """A row from the cross-project fetch (_src 2) that names its project is judged by it: this project's stays
+    whole. Real get_memories rows carry no project; those are decided by the fetch (see the h4 arm test)."""
+    rows = brief_ab.h4_rows([{**_mem(1, "p"), "_src": 2}, {**_mem(2, "other"), "_src": 2}], "p")
     assert rows[0]["preview"].endswith("end-1") and rows[1]["preview"].startswith("id=")
 
 

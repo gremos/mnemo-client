@@ -42,11 +42,13 @@ H4_NOTE = ("    (Memories from other projects show one summary line with their i
 
 def h4_rows(mems: list[dict], project: str) -> list[dict]:
     """h4: this project's and __global__ memories keep their preview; every other project's becomes
-    `id=<id> <first INDEX_CHARS chars>…`. Decided by the memory's own project, not by which fetch returned it."""
+    `id=<id> <first INDEX_CHARS chars>…`. get_memories rows carry no project, so the fetch decides: merge list 0
+    (this project) and 1 (__global__) stay whole; a row that does name its project is judged by it."""
     keep = {str(project or "").lower(), "__global__"}
     out = []
     for m in mems:
-        if not isinstance(m, dict) or str(m.get("project") or "").lower() in keep:
+        if (not isinstance(m, dict) or str(m.get("project") or "").lower() in keep
+                or ("project" not in m and m.get("_src", 0) <= 1)):
             out.append(m)
             continue
         text = " ".join(str(m.get("preview", "")).split())
