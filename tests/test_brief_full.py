@@ -148,7 +148,8 @@ def test_h4_arm_indexes_other_projects_and_keeps_its_own_whole(tmp_path):
 
 
 def test_h4_keeps_own_project_whole_even_from_the_cross_project_fetch():
-    """Own-project overflow can come back through the `*` call (_src 1): still this project's, so still whole."""
+    """A row from the cross-project fetch (_src 2) that names its project is judged by it: this project's stays
+    whole. Real get_memories rows carry no project; those are decided by the fetch (see the h4 arm test)."""
     rows = brief_ab.h4_rows([{**_mem(1, "p"), "_src": 2}, {**_mem(2, "other"), "_src": 2}], "p")
     assert rows[0]["preview"].endswith("end-1") and rows[1]["preview"].startswith("id=")
 
